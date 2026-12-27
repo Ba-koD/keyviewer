@@ -10,24 +10,13 @@
 
 ## 처음 한 번: 키 만들기
 
-macOS는 `brew install minisign`, Ubuntu는 `sudo apt install minisign`으로 설치합니다. 저장소 루트에서 실행하세요.
+저장소 루트에서 실행하고 새 비밀번호를 입력합니다. `gh` 로그인이 필요하고, macOS에서는 minisign도 자동으로 설치합니다.
 
 ```bash
-# 1. 키 만들기 (비밀번호 입력)
-minisign -G -f -p src-tauri/update-signing.pub -s ~/keyviewer-update.key
-
-# 2. main에서만 쓸 수 있는 환경 만들기
-gh api -X PUT repos/Ba-koD/keyviewer/environments/release-signing \
-  -F 'deployment_branch_policy[protected_branches]=false' \
-  -F 'deployment_branch_policy[custom_branch_policies]=true'
-gh api -X POST repos/Ba-koD/keyviewer/environments/release-signing/deployment-branch-policies -f name=main
-
-# 3. 비밀값 등록 (비밀번호는 물어볼 때 입력)
-gh secret set UPDATE_SIGNING_KEY --env release-signing < ~/keyviewer-update.key
-gh secret set UPDATE_SIGNING_PASSWORD --env release-signing
+bash scripts/setup-update-signing.sh
 ```
 
-마지막으로 바뀐 `src-tauri/update-signing.pub`만 커밋합니다. `~/keyviewer-update.key`는 비밀번호 관리자처럼 저장소 밖의 안전한 곳에 보관하세요.
+이 스크립트가 키를 만들고, main에서만 쓸 수 있는 `release-signing` 환경에 비밀값을 등록한 뒤, 공개 키를 커밋해 푸시합니다. 비밀 키는 `~/keyviewer-update.key`에 남으니 비밀번호와 함께 비밀번호 관리자에 백업하세요.
 
 ## 키를 잃어버렸거나 유출됐을 때
 

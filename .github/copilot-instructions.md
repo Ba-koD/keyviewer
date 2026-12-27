@@ -57,6 +57,8 @@ keyviewer/
 │       ├── gradient-editor.js   # 그라디언트 에디터 컴포넌트
 │       ├── chip-preview.js      # 칩 미리보기 렌더러
 │       └── cloud-auth.js        # OAuth 모듈 (GitHub/Google)
+├── scripts/
+│   └── setup-update-signing.sh  # 업데이트 서명 키 생성·등록 (한 번만)
 ├── worker/                  # Cloudflare Worker (OAuth 프록시)
 │   └── index.js
 ├── prev-control.html        # 이전 버전 control 참고용 (비활성)
