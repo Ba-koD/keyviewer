@@ -23,6 +23,12 @@ if grep -qv '^untrusted comment:' "$PUB"; then
   fail "$PUB에 이미 키가 있습니다. 바꾸면 기존 사용자가 앱에서 업데이트할 수 없습니다."
 fi
 
+# 커밋할 이름이 없으면 이 저장소에만 GitHub 계정 정보로 설정
+if [ -z "$(git config user.email || true)" ]; then
+  git config user.name "$(gh api user --jq .login)"
+  git config user.email "$(gh api user --jq '"\(.id)+\(.login)@users.noreply.github.com"')"
+fi
+
 read -r -s -p "새 서명 키의 비밀번호: " password; echo
 read -r -s -p "한 번 더: " again; echo
 [ -n "$password" ] || fail "비밀번호가 비어 있습니다."
