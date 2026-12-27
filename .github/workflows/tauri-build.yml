@@ -20,6 +20,8 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       (
         github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch') &&
         (github.event.workflow_run.head_branch == 'main' || github.event.workflow_run.head_branch == 'master')
       )
     runs-on: ubuntu-latest
@@ -34,16 +36,20 @@ jobs:
         id: version
         run: |
           version=$(grep -m1 '^version\s*=' src-tauri/Cargo.toml | sed -E 's/version\s*=\s*"([^"]+)"/\1/')
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::Unexpected version format in src-tauri/Cargo.toml"
+            exit 1
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Version: $version"
 
       - name: Download artifacts from Test and build
         if: github.event_name == 'workflow_run'
-        uses: dawidd6/action-download-artifact@v3
+        uses: actions/download-artifact@v4
         with:
-          run_id: ${{ github.event.workflow_run.id }}
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           path: ./artifacts
-          if_no_artifact_found: warn
 
       - name: Download artifacts (manual run fallback)
         if: github.event_name == 'workflow_dispatch'
@@ -97,8 +103,10 @@ jobs:
 
       - name: Generate changelog link
         id: changelog
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          version="${{ steps.version.outputs.version }}"
+          version="$VERSION"
           currentTag="v$version"
           previousTag=$(git tag --sort=-version:refname | grep -v "^$currentTag$" | head -n 1 || true)
           if [ -n "$previousTag" ]; then
@@ -110,8 +118,9 @@ jobs:
       - name: Delete existing release for version
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          version="${{ steps.version.outputs.version }}"
+          version="$VERSION"
           tagName="v$version"
           releaseIds=$(gh api --paginate "repos/${{ github.repository }}/releases" --jq ".[] | select(.tag_name == \"$tagName\") | .id")
           if [ -z "$releaseIds" ]; then
@@ -149,8 +158,10 @@ jobs:
           echo "fingerprint=$fingerprint" >> "$GITHUB_OUTPUT"
 
       - name: Create/Update tag
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          version="${{ steps.version.outputs.version }}"
+          version="$VERSION"
           tagName="v$version"
           if git tag -l "$tagName" | grep -q "$tagName"; then
             git tag -d "$tagName" || true
