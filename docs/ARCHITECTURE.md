@@ -892,6 +892,8 @@ build-macos-portable (macos)
 
 **트리거**: test.yml 성공 후 자동 또는 수동
 
+자동 실행은 이 저장소에서 push 또는 수동으로 돌린 test.yml에만 반응합니다. PR에서 돌린 test.yml은 브랜치 이름이 main이어도 릴리스로 이어지지 않습니다.
+
 ```
 release
     ├── 코드 체크아웃 (full history)
