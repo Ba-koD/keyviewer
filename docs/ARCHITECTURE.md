@@ -895,14 +895,20 @@ build-macos-portable (macos)
 자동 실행은 이 저장소에서 push 또는 수동으로 돌린 test.yml에만 반응합니다. PR에서 돌린 test.yml은 브랜치 이름이 main이어도 릴리스로 이어지지 않습니다.
 
 ```
-release
+sign (release-signing 환경)
+    ├── test.yml 아티팩트 다운로드
+    └── 업데이트용 실행 파일마다 .minisig 서명 생성
+
+release (sign 성공 후)
     ├── 코드 체크아웃 (full history)
     ├── 버전 읽기
-    ├── test.yml 아티팩트 다운로드
+    ├── test.yml 아티팩트 + 서명 다운로드
     ├── 빌드 성공 체크리스트 생성
     ├── git tag 생성: v{version}
     └── GitHub Release 생성 + 아티팩트 업로드
 ```
+
+앱 내 업데이트는 `src-tauri/update-signing.pub`의 공개 키로 서명을 확인한 파일만 설치합니다. 서명에는 버전과 파일 이름이 들어 있어 다른 버전이나 다른 플랫폼의 파일로 바꿔치기할 수 없습니다. 키 생성과 등록은 `docs/UPDATE-SIGNING.md`를 참고하세요.
 
 ### 9.6 Docker 환경
 

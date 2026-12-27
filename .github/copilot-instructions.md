@@ -31,10 +31,12 @@ keyviewer/
 │   ├── GUIDE.md             # 사용자 가이드
 │   ├── LOCAL-TESTING.md     # 로컬 빌드/테스트 가이드
 │   ├── MACOS-SIGNING.md     # macOS 코드 서명 가이드
+│   ├── UPDATE-SIGNING.md    # 앱 내 업데이트 서명 키 가이드
 │   └── REMOTE-MAC.md        # 원격 macOS 빌드 가이드
 ├── src-tauri/               # Rust 백엔드 (Tauri)
 │   ├── Cargo.toml
 │   ├── tauri.conf.json      # Tauri 앱 설정
+│   ├── update-signing.pub   # 업데이트 서명 공개 키 (바이너리에 임베드)
 │   ├── app.manifest         # Windows 관리자 권한선언
 │   └── src/
 │       ├── main.rs          # 앱 진입점, IPC 커맨드, 트레이, 권한
@@ -258,7 +260,7 @@ cargo tauri build
 
 ### CI/CD (GitHub Actions)
 1. **test.yml**: Push/PR 시 → fmt + clippy + test + 3개 OS 포터블 빌드
-2. **tauri-build.yml**: test 성공 후 → GitHub Release 생성 + 아티팩트 업로드
+2. **tauri-build.yml**: test 성공 후 → 업데이트 파일 서명 → GitHub Release 생성 + 아티팩트 업로드
 
 ### Docker (로컬 크로스빌드)
 ```powershell
