@@ -22,6 +22,8 @@ dist/
 /target/
 src-tauri/target/
 src-tauri/gen/
+# Cargo only reads the lock file at the workspace root
+src-tauri/Cargo.lock
 *.rs.bk
 
 # Tauri build artifacts
