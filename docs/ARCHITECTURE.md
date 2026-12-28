@@ -876,7 +876,7 @@ ktest   = "test --manifest-path src-tauri/Cargo.toml --all-targets --all-feature
 **공통**:
 | 크레이트 | 버전 | 용도 |
 |----------|------|------|
-| `tauri` | 2 | 데스크톱 프레임워크 + 트레이 |
+| `tauri` | 2.13 | 데스크톱 프레임워크 + 트레이. 2.11.0 이하는 외부 페이지가 앱 명령을 부를 수 있는 취약점이 있음 |
 | `serde` / `serde_json` | 1 | 직렬화 |
 | `tokio` | 1 (full) | 비동기 런타임 |
 | `axum` | 0.7 | 웹 프레임워크 |
