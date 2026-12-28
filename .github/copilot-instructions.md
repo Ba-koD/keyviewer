@@ -41,6 +41,9 @@ keyviewer/
 │   └── src/
 │       ├── main.rs          # 앱 진입점, IPC 커맨드, 트레이, 권한
 │       ├── server.rs        # HTTP/WebSocket 서버 (axum)
+│       ├── local_guard.rs   # 로컬 서버 접근 규칙 (Host/Origin/토큰)
+│       ├── style_guard.rs   # 스타일 값에서 외부 주소 제거
+│       ├── system_tool.rs   # Windows 시스템 도구 전체 경로
 │       ├── keyboard.rs      # 플랫폼별 키보드 입력 감지
 │       ├── settings.rs      # 영속 설정 저장 (레지스트리/UserDefaults/파일)
 │       ├── state.rs         # 인메모리 상태 & 데이터 구조
@@ -59,6 +62,8 @@ keyviewer/
 │       └── cloud-auth.js        # OAuth 모듈 (GitHub/Google)
 ├── scripts/
 │   └── setup-update-signing.sh  # 업데이트 서명 키 생성·등록 (한 번만)
+├── tests/
+│   └── ui.test.mjs          # 화면 스크립트 테스트 (node --test)
 ├── worker/                  # Cloudflare Worker (OAuth 프록시)
 │   └── index.js
 ├── prev-control.html        # 이전 버전 control 참고용 (비활성)
@@ -126,6 +131,8 @@ keyviewer/
 - **정적 임베드**: 모든 UI 파일은 `include_str!()`로 바이너리에 임베드
 - **새 UI 파일 추가 시**: `server.rs`에 라우트 + `include_str!()` 추가 필요
 - **새 Tauri IPC 커맨드 추가 시**: `main.rs`의 `invoke_handler`에 등록 필요
+- **CORS 헤더 금지**: 로컬 서버는 다른 사이트의 접근을 막습니다. 규칙은 `docs/ARCHITECTURE.md` §4.1
+- **Windows 도구 실행**: 관리자 권한이므로 `hidden_command`로 전체 경로 실행
 
 ### 5.2 프론트엔드 (UI)
 - **프레임워크 없음**: 순수 HTML/CSS/JS (바닐라). 빌드 도구 없음
@@ -134,6 +141,7 @@ keyviewer/
 - **JS 모듈**: `js/` 하위 파일들은 `<script>` 태그로 로드 (ES Module 아님)
 - **CSS**: 파일별 분리. `chip.css`는 오버레이와 컨트롤 양쪽에서 공유
 - **OBS 호환**: `no-cache` 헤더 필수. `boot_id`로 캐시 무효화
+- **화면 출력**: `innerHTML`에는 `` html`...` ``만, 버튼은 `data-click` 사용 (`docs/ARCHITECTURE.md` §8.6)
 
 ### 5.3 클라우드/OAuth (`worker/index.js`)
 - **Cloudflare Workers** 기반 OAuth 프록시

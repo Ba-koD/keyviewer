@@ -3,6 +3,40 @@
  * Common utilities used across the application
  */
 
+// ==================== HTML Utilities ====================
+
+/**
+ * Markup built by html`...`. Everything else is treated as text.
+ */
+class SafeHtml {
+    constructor(text) { this.text = text; }
+    toString() { return this.text; }
+}
+
+/**
+ * Escape text for use in HTML content and quoted attributes
+ * @param {*} value
+ * @returns {string}
+ */
+function escapeHtml(value) {
+    const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' };
+    return String(value ?? '').replace(/[&<>"'`]/g, c => entities[c]);
+}
+
+/**
+ * Template tag for innerHTML: every ${value} is escaped, so window titles and shared
+ * presets cannot add markup. Nested html`...` and arrays of them are kept as markup.
+ * A test rejects innerHTML assignments that do not use it.
+ */
+function html(strings, ...values) {
+    const toMarkup = value => {
+        if (value instanceof SafeHtml) return value.text;
+        if (Array.isArray(value)) return value.map(toMarkup).join('');
+        return escapeHtml(value);
+    };
+    return new SafeHtml(strings.reduce((out, part, i) => out + toMarkup(values[i - 1]) + part));
+}
+
 // ==================== Color Utilities ====================
 
 /**
@@ -183,6 +217,8 @@ function setElementValue(id, value) {
 // Export for module usage (if needed)
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
+        escapeHtml,
+        html,
         isValidHex,
         isLightColor,
         generateGradientCSS,

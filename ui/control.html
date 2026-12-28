@@ -230,8 +230,8 @@
 			<div class="row">
 				<div class="help" style="font-weight:600" data-text-ko="🖥 오버레이 표시 모드" data-text-en="🖥 Overlay Display Mode">🖥 오버레이 표시 모드</div>
 				<div style="display:flex;gap:6px;margin-left:auto">
-					<button id="mainModeQueue" onclick="selectOverlayMode('queue')" style="padding:5px 16px;border-radius:8px;" data-text-ko="📜 큐 모드" data-text-en="📜 Queue Mode">📜 큐 모드</button>
-					<button id="mainModeKv" onclick="selectOverlayMode('keyviewer')" style="padding:5px 16px;border-radius:8px;" data-text-ko="⌨️ 키뷰어" data-text-en="⌨️ Key Viewer">⌨️ 키뷰어</button>
+					<button id="mainModeQueue" data-click="selectOverlayMode" data-arg="queue" style="padding:5px 16px;border-radius:8px;" data-text-ko="📜 큐 모드" data-text-en="📜 Queue Mode">📜 큐 모드</button>
+					<button id="mainModeKv" data-click="selectOverlayMode" data-arg="keyviewer" style="padding:5px 16px;border-radius:8px;" data-text-ko="⌨️ 키뷰어" data-text-en="⌨️ Key Viewer">⌨️ 키뷰어</button>
 				</div>
 			</div>
 		</div>
@@ -406,7 +406,7 @@
 						<span style="font-size:12px; opacity:0.7" data-text-ko="미리보기:" data-text-en="Preview:">미리보기:</span>
 						<div class="img-preview-wrap">
 							<img id="ki_default_preview_img" style="max-height:48px; max-width:100px; border-radius:6px; display:block"/>
-							<button class="img-edit-btn" onclick="openEditDefaultImage()" data-text-ko="✏️ 편집" data-text-en="✏️ Edit">✏️ 편집</button>
+							<button class="img-edit-btn" data-click="openEditDefaultImage" data-text-ko="✏️ 편집" data-text-en="✏️ Edit">✏️ 편집</button>
 						</div>
 					</div>
 				</div>
@@ -438,7 +438,7 @@
 						<span style="font-size:12px; opacity:0.7" data-text-ko="미리보기:" data-text-en="Preview:">미리보기:</span>
 						<div class="img-preview-wrap">
 							<img id="ki_key_preview_img" style="max-height:48px; max-width:100px; border-radius:6px; display:block"/>
-							<button class="img-edit-btn" onclick="openEditCurrentKeyImage()" data-text-ko="✏️ 편집" data-text-en="✏️ Edit">✏️ 편집</button>
+							<button class="img-edit-btn" data-click="openEditCurrentKeyImage" data-text-ko="✏️ 편집" data-text-en="✏️ Edit">✏️ 편집</button>
 						</div>
 					</div>
 					<button id="ki_key_save" class="primary" style="margin-top:10px" data-text-ko="이 키 저장" data-text-en="Save This Key">이 키 저장</button>
@@ -554,8 +554,8 @@
 				<!-- Mode toggle in header -->
 				<div style="display:flex;gap:6px;margin-left:auto;margin-right:12px;align-items:center">
 					<span style="font-size:11px;opacity:0.55;margin-right:2px">편집 모드</span>
-					<button id="editModeQueue" onclick="setEditingMode('queue')" style="padding:5px 14px;font-size:12px;border-radius:6px;" data-text-ko="📜 큐" data-text-en="📜 Queue">📜 큐</button>
-					<button id="editModeKv" onclick="setEditingMode('keyviewer')" style="padding:5px 14px;font-size:12px;border-radius:6px;" data-text-ko="⌨️ 키뷰어" data-text-en="⌨️ Key Viewer">⌨️ 키뷰어</button>
+					<button id="editModeQueue" data-click="setEditingMode" data-arg="queue" style="padding:5px 14px;font-size:12px;border-radius:6px;" data-text-ko="📜 큐" data-text-en="📜 Queue">📜 큐</button>
+					<button id="editModeKv" data-click="setEditingMode" data-arg="keyviewer" style="padding:5px 14px;font-size:12px;border-radius:6px;" data-text-ko="⌨️ 키뷰어" data-text-en="⌨️ Key Viewer">⌨️ 키뷰어</button>
 				</div>
 			</div>
 			<div class="modal-content">
@@ -614,7 +614,7 @@
 							<div id="usBgImagePreview" style="display:none; margin-top:8px; align-items:center; gap:8px">
 								<div id="usBgImagePreviewWrap" class="img-preview-wrap" style="margin-left:0">
 									<img id="usBgImagePreviewImg" src="" style="max-width:100%; max-height:100px; border-radius:6px; display:block"/>
-									<button class="img-edit-btn" onclick="openEditUnifiedBgImage()" data-text-ko="✏️ 편집" data-text-en="✏️ Edit">✏️ 편집</button>
+									<button class="img-edit-btn" data-click="openEditUnifiedBgImage" data-text-ko="✏️ 편집" data-text-en="✏️ Edit">✏️ 편집</button>
 								</div>
 								<button id="usBgImageClear" class="danger" data-text-ko="제거" data-text-en="Remove">제거</button>
 							</div>
@@ -663,11 +663,11 @@
 							</div>
 							<div class="form-row" style="margin-top:6px">
 								<label data-text-ko="마우스" data-text-en="Mouse">마우스</label>
-								<button type="button" id="usMouseLMB" onclick="toggleMouseButton('LMB')" class="mouse-btn" style="padding:4px 8px;font-size:11px">🖱️ 좌클릭</button>
-								<button type="button" id="usMouseRMB" onclick="toggleMouseButton('RMB')" class="mouse-btn" style="padding:4px 8px;font-size:11px">🖱️ 우클릭</button>
-								<button type="button" id="usMouseMMB" onclick="toggleMouseButton('MMB')" class="mouse-btn" style="padding:4px 8px;font-size:11px">🖱️ 중간</button>
-								<button type="button" id="usMouseM4" onclick="toggleMouseButton('MOUSE4')" class="mouse-btn" style="padding:4px 8px;font-size:11px">M4</button>
-								<button type="button" id="usMouseM5" onclick="toggleMouseButton('MOUSE5')" class="mouse-btn" style="padding:4px 8px;font-size:11px">M5</button>
+								<button type="button" id="usMouseLMB" data-click="toggleMouseButton" data-arg="LMB" class="mouse-btn" style="padding:4px 8px;font-size:11px">🖱️ 좌클릭</button>
+								<button type="button" id="usMouseRMB" data-click="toggleMouseButton" data-arg="RMB" class="mouse-btn" style="padding:4px 8px;font-size:11px">🖱️ 우클릭</button>
+								<button type="button" id="usMouseMMB" data-click="toggleMouseButton" data-arg="MMB" class="mouse-btn" style="padding:4px 8px;font-size:11px">🖱️ 중간</button>
+								<button type="button" id="usMouseM4" data-click="toggleMouseButton" data-arg="MOUSE4" class="mouse-btn" style="padding:4px 8px;font-size:11px">M4</button>
+								<button type="button" id="usMouseM5" data-click="toggleMouseButton" data-arg="MOUSE5" class="mouse-btn" style="padding:4px 8px;font-size:11px">M5</button>
 							</div>
 						</div>
 
@@ -706,7 +706,7 @@
 							</div>
 							<div id="usGroupImagePreviewWrap" class="img-preview-wrap" style="display:none; margin-top:8px; margin-left:0">
 								<img id="usGroupImagePreview" src="" style="display:block;max-width:100px;border-radius:6px"/>
-								<button class="img-edit-btn" onclick="openEditUnifiedGroupImage()" data-text-ko="✏️ 편집" data-text-en="✏️ Edit">✏️ 편집</button>
+								<button class="img-edit-btn" data-click="openEditUnifiedGroupImage" data-text-ko="✏️ 편집" data-text-en="✏️ Edit">✏️ 편집</button>
 							</div>
 						</div>
 
@@ -964,19 +964,24 @@
 
 	<script>
 	(async function(){
-		// ============= Cookie Helpers =============
-		const COOKIE_MAX_AGE = 31536000; // 1 year
-		function getCookie(name) {
-			const match = document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)'));
-			return match ? decodeURIComponent(match[2]) : null;
-		}
-		function setCookie(name, value, maxAge = COOKIE_MAX_AGE) {
-			document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=${maxAge}; SameSite=Strict`;
-		}
-		function deleteCookie(name) {
-			document.cookie = `${name}=; path=/; max-age=0; SameSite=Strict`;
-		}
-		
+		// ============= Login Storage =============
+		const loginStore = CloudAuth.store;
+
+		// ============= Click Actions =============
+		// Buttons name their action in data-click. The page's security policy blocks
+		// inline handlers, so injected markup has nothing to run.
+		const CLICK_ACTIONS = new Set([
+			'selectOverlayMode', 'setEditingMode', 'toggleMouseButton',
+			'openEditDefaultImage', 'openEditCurrentKeyImage', 'openEditUnifiedBgImage', 'openEditUnifiedGroupImage',
+			'editKeyImage', 'removeKeyImage',
+			'moveStyleGroup', 'editStyleGroup', 'deleteStyleGroup'
+		]);
+		document.addEventListener('click', (e) => {
+			const el = e.target.closest?.('[data-click]');
+			if (!el || !CLICK_ACTIONS.has(el.dataset.click)) return;
+			window[el.dataset.click](...[el.dataset.arg, el.dataset.arg2].filter(arg => arg !== undefined));
+		});
+
 		const modeEl = document.getElementById('mode');
 		const statusEl = document.getElementById('status');
 		const listEl = null;
@@ -1306,7 +1311,7 @@
 
 		function populateKeySelect() {
 			const selectText = currentLanguage === 'ko' ? '-- 키 선택 --' : '-- Select Key --';
-			kiKeySelect.innerHTML = `<option value="">${selectText}</option>`;
+			kiKeySelect.innerHTML = html`<option value="">${selectText}</option>`;
 			COMMON_KEYS.forEach(k => {
 				const opt = document.createElement('option');
 				opt.value = k;
@@ -1323,25 +1328,23 @@
 			
 			if (keys.size === 0) {
 				const emptyText = currentLanguage === 'ko' ? '설정된 키가 없습니다' : 'No keys configured';
-				kiConfiguredList.innerHTML = `<div class="help" style="text-align:center; padding:20px">${emptyText}</div>`;
+				kiConfiguredList.innerHTML = html`<div class="help" style="text-align:center; padding:20px">${emptyText}</div>`;
 				return;
 			}
 			
-			let html = '';
-			Array.from(keys).sort().forEach(key => {
+			kiConfiguredList.innerHTML = html`${Array.from(keys).sort().map(key => {
 				const hasImg = !!images[key];
 				const hideText = !!hides[key];
 				const imgIcon = hasImg ? '🖼️' : '';
 				const hideIcon = hideText ? '👁️‍🗨️' : '';
-				html += `<div style="display:flex; align-items:center; gap:8px; padding:6px 8px; border-bottom:1px solid var(--border)">
+				return html`<div style="display:flex; align-items:center; gap:8px; padding:6px 8px; border-bottom:1px solid var(--border)">
 					<span class="badge">${key}</span>
 					<span style="font-size:12px">${imgIcon} ${hideIcon}</span>
 					<span class="spacer"></span>
-					<button onclick="editKeyImage('${key}')" style="padding:4px 8px; font-size:11px" data-text-ko="편집" data-text-en="Edit">편집</button>
-					<button onclick="removeKeyImage('${key}')" class="danger" style="padding:4px 8px; font-size:11px" data-text-ko="삭제" data-text-en="Delete">삭제</button>
+					<button data-click="editKeyImage" data-arg="${key}" style="padding:4px 8px; font-size:11px" data-text-ko="편집" data-text-en="Edit">편집</button>
+					<button data-click="removeKeyImage" data-arg="${key}" class="danger" style="padding:4px 8px; font-size:11px" data-text-ko="삭제" data-text-en="Delete">삭제</button>
 				</div>`;
-			});
-			kiConfiguredList.innerHTML = html;
+			})}`;
 		}
 
 		// Expose functions globally for onclick handlers
@@ -2359,7 +2362,7 @@
 				all: currentLanguage === 'ko' ? '전체' : 'All'
 			};
 
-			usGroupList.innerHTML = currentGroups.map((g, idx) => {
+			usGroupList.innerHTML = html`${currentGroups.map((g, idx) => {
 				let previewStyle = '';
 				if (g.bgMode === 'image' && g.image) {
 					previewStyle = `background-image:url(${g.image});background-size:cover;background-position:center`;
@@ -2375,7 +2378,7 @@
 					previewStyle = `background:${g.bgColor || '#000000'}`;
 				}
 				const keyDisplay = g.type === 'all' ? (currentLanguage === 'ko' ? '모든 키' : 'All Keys') : g.keys.slice(0, 5).join(', ') + (g.keys.length > 5 ? '…' : '');
-				return `
+				return html`
 				<div class="key-img-item sg-drag-item" draggable="true" data-id="${g.id}" data-idx="${idx}"
 					style="cursor:default; user-select:none">
 					<div class="sg-drag-handle" title="${currentLanguage === 'ko' ? '드래그하여 순서 변경' : 'Drag to reorder'}" style="cursor:grab;padding:0 6px;font-size:18px;opacity:0.5;display:flex;align-items:center">⠿</div>
@@ -2389,13 +2392,13 @@
 						<span style="opacity:0.6;font-size:11px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${keyDisplay}</span>
 					</div>
 					<div class="key-img-actions" style="flex-shrink:0">
-						<button onclick="moveStyleGroup('${g.id}','up')" title="위로" style="padding:4px 7px" ${idx === 0 ? 'disabled' : ''}>▲</button>
-						<button onclick="moveStyleGroup('${g.id}','down')" title="아래로" style="padding:4px 7px" ${idx === currentGroups.length - 1 ? 'disabled' : ''}>▼</button>
-						<button onclick="editStyleGroup('${g.id}')">${currentLanguage === 'ko' ? '수정' : 'Edit'}</button>
-						<button class="danger" onclick="deleteStyleGroup('${g.id}')">${currentLanguage === 'ko' ? '삭제' : 'Delete'}</button>
+						<button data-click="moveStyleGroup" data-arg="${g.id}" data-arg2="up" title="위로" style="padding:4px 7px" ${idx === 0 ? 'disabled' : ''}>▲</button>
+						<button data-click="moveStyleGroup" data-arg="${g.id}" data-arg2="down" title="아래로" style="padding:4px 7px" ${idx === currentGroups.length - 1 ? 'disabled' : ''}>▼</button>
+						<button data-click="editStyleGroup" data-arg="${g.id}">${currentLanguage === 'ko' ? '수정' : 'Edit'}</button>
+						<button class="danger" data-click="deleteStyleGroup" data-arg="${g.id}">${currentLanguage === 'ko' ? '삭제' : 'Delete'}</button>
 					</div>
 				</div>`;
-			}).join('');
+			})}`;
 			
 			// Wire up drag-to-reorder
 			setupGroupDragReorder();
@@ -3748,14 +3751,14 @@
 		function fillTable(){
 			const sorted = sortWindows(lastWindows);
 			if (winTableBody){
-				winTableBody.innerHTML = sorted.map(w => `
+				winTableBody.innerHTML = html`${sorted.map(w => html`
 					<tr data-title="${w.title||''}" data-process="${w.process||''}" data-hwnd="${w.hwnd||''}" data-class="${w.class||''}" class="window-row">
 						<td title="${w.title||''}">${w.title||''}</td>
 						<td title="${w.process||''}">${w.process||''}</td>
 						<td title="${w.hwnd||''}">${w.hwnd||''}</td>
 						<td title="${w.class||''}">${w.class||''}</td>
 					</tr>
-				`).join('');
+				`)}`;
 				
 				// Attach row click handlers for auto-target selection
 				winTableBody.querySelectorAll('tr.window-row').forEach(tr => {
@@ -3837,7 +3840,7 @@
 			else uniq.sort((a,b)=> String(a||'').localeCompare(String(b||'')) * (sortDir==='asc'?1:-1));
 			
 			const selectText = currentLanguage === 'ko' ? '선택...' : 'Select...';
-			valuePick.innerHTML = `<option value="">${selectText}</option>` + uniq.map(v => `<option value="${String(v)}">${String(v)}</option>`).join('');
+			valuePick.innerHTML = html`<option value="">${selectText}</option>${uniq.map(v => html`<option value="${v}">${v}</option>`)}`;
 			
 			// 항상 저장된 값만 표시 (사용자가 선택한 값 무시)
 			if (savedValue && uniq.includes(savedValue)) {
@@ -4508,38 +4511,19 @@
 
 		// Check for token in URL hash fragment (returned from OAuth)
 		function checkOAuthCallback() {
-			const hash = window.location.hash;
-			if (!hash || hash.length < 2) {
-				// No hash fragment — check saved tokens (fallthrough below)
-				var githubToken = null, googleToken = null;
-			} else {
-				var urlParams = new URLSearchParams(hash.substring(1));
-				var githubToken = urlParams.get('github_token');
-				var googleToken = urlParams.get('google_token');
-			}
+			const login = CloudAuth.handleCallback();
 			
-			if (githubToken) {
-				// Save GitHub token and clean URL
-				setCookie('kv_github_token', githubToken);
-				window.history.replaceState({}, document.title, window.location.pathname);
-				validateGitHubToken(githubToken);
+			if (login?.provider === 'github') {
+				validateGitHubToken(login.token);
 				console.log('[OAuth] GitHub token received from callback');
-			} else if (googleToken) {
-				// Handle Google token (CloudAuth will parse it)
-				try {
-					const googleAuth = JSON.parse(atob(googleToken));
-					setCookie('kv_google_auth', JSON.stringify(googleAuth));
-					window.history.replaceState({}, document.title, window.location.pathname);
-					showGoogleUser(googleAuth);
-					console.log('[OAuth] Google token received from callback');
-				} catch (e) {
-					console.error('[OAuth] Failed to parse Google token:', e);
-				}
+			} else if (login?.provider === 'google') {
+				showGoogleUser(login.auth);
+				console.log('[OAuth] Google token received from callback');
 			} else {
 				// Check for saved tokens - validate ALL saved tokens
-				const savedGithubToken = getCookie('kv_github_token');
-				const savedGoogleAuth = getCookie('kv_google_auth');
-				const lastProvider = getCookie('kv_last_provider') || 'github';
+				const savedGithubToken = loginStore.get('kv_github_token');
+				const savedGoogleAuth = loginStore.get('kv_google_auth');
+				const lastProvider = loginStore.get('kv_last_provider') || 'github';
 				
 				// Validate both tokens in background
 				let githubValid = false;
@@ -4560,7 +4544,7 @@
 							googleValid = valid;
 						});
 					} catch (e) {
-						deleteCookie('kv_google_auth');
+						loginStore.remove('kv_google_auth');
 					}
 				}
 				
@@ -4570,7 +4554,7 @@
 						const auth = JSON.parse(savedGoogleAuth);
 						validateGoogleToken(auth);
 					} catch (e) {
-						deleteCookie('kv_google_auth');
+						loginStore.remove('kv_google_auth');
 						if (savedGithubToken) validateGitHubToken(savedGithubToken);
 					}
 				} else if (savedGithubToken) {
@@ -4580,12 +4564,18 @@
 						const auth = JSON.parse(savedGoogleAuth);
 						validateGoogleToken(auth);
 					} catch (e) {
-						deleteCookie('kv_google_auth');
+						loginStore.remove('kv_google_auth');
 					}
 				}
 			}
 		}
 		
+		// Drawn here: an avatar service would receive the user's email address
+		function initialAvatar(email) {
+			const svg = html`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#4285f4"/><text x="20" y="27" font-family="sans-serif" font-size="20" fill="#fff" text-anchor="middle">${String(email || '?').charAt(0).toUpperCase()}</text></svg>`;
+			return 'data:image/svg+xml,' + encodeURIComponent(String(svg));
+		}
+
 		// Show Google user info in header
 		function showGoogleUser(auth) {
 			// Update header with Google icon
@@ -4594,7 +4584,7 @@
 			if (iconGithub) iconGithub.style.display = 'none';
 			if (iconGoogle) iconGoogle.style.display = 'block';
 			// Use Google profile picture if available, fallback to placeholder
-			headerAvatar.src = auth.picture || `https://ui-avatars.com/api/?name=${encodeURIComponent(auth.email)}&background=4285f4&color=fff`;
+			headerAvatar.src = auth.picture || initialAvatar(auth.email);
 			headerUsername.textContent = auth.email;
 			headerLoggedIn.style.display = 'flex';
 			headerLoggedOut.style.display = 'none';
@@ -4602,7 +4592,7 @@
 			// Store for later use
 			window.googleAuth = auth;
 			currentCloudProvider = 'google';
-			setCookie('kv_last_provider', 'google');
+			loginStore.set('kv_last_provider', 'google');
 			
 			// Show export section (same UI for both providers)
 			exportGistSection.style.display = 'block';
@@ -4706,7 +4696,7 @@
 					console.log('[OAuth] User validated:', githubUser.login);
 				} else {
 					// Token invalid, clear it
-					deleteCookie('kv_github_token');
+					loginStore.remove('kv_github_token');
 					showGitHubLoggedOut();
 					console.log('[OAuth] Token invalid, cleared');
 				}
@@ -4729,7 +4719,7 @@
 					// Update auth with fresh user data
 					auth.email = userData.email;
 					auth.picture = userData.picture;
-					setCookie('kv_google_auth', JSON.stringify(auth));
+					loginStore.set('kv_google_auth', JSON.stringify(auth));
 					showGoogleUser(auth);
 					console.log('[OAuth] Google token valid:', auth.email);
 				} else if (res.status === 401 && auth.refresh_token) {
@@ -4738,18 +4728,18 @@
 					const newToken = await CloudAuth.refreshGoogleToken();
 					if (newToken) {
 						// Re-validate with new token
-						const updatedAuth = JSON.parse(getCookie('kv_google_auth'));
+						const updatedAuth = JSON.parse(loginStore.get('kv_google_auth'));
 						showGoogleUser(updatedAuth);
 						console.log('[OAuth] Google token refreshed successfully');
 					} else {
 						// Refresh failed, logout
-						deleteCookie('kv_google_auth');
+						loginStore.remove('kv_google_auth');
 						showGitHubLoggedOut();
 						console.log('[OAuth] Google token refresh failed');
 					}
 				} else {
 					// Token invalid and no refresh token
-					deleteCookie('kv_google_auth');
+					loginStore.remove('kv_google_auth');
 					showGitHubLoggedOut();
 					console.log('[OAuth] Google token invalid, cleared');
 				}
@@ -4770,7 +4760,7 @@
 			headerLoggedIn.style.display = 'flex';
 			headerLoggedOut.style.display = 'none';
 			currentCloudProvider = 'github';
-			setCookie('kv_last_provider', 'github');
+			loginStore.set('kv_last_provider', 'github');
 			
 			// Update export modal
 			exportGistSection.style.display = 'block';
@@ -4785,13 +4775,13 @@
 
 		// Load user's gists that contain keyviewer preset
 		async function loadUserGists() {
-			const token = getCookie('kv_github_token');
+			const token = loginStore.get('kv_github_token');
 			if (!token) {
-				gistListContainer.innerHTML = `<div class="help" style="text-align:center; padding:12px">${currentLanguage === 'ko' ? '로그인이 필요합니다' : 'Login required'}</div>`;
+				gistListContainer.innerHTML = html`<div class="help" style="text-align:center; padding:12px">${currentLanguage === 'ko' ? '로그인이 필요합니다' : 'Login required'}</div>`;
 				return;
 			}
 
-			gistListContainer.innerHTML = `<div class="help" style="text-align:center; padding:12px">${currentLanguage === 'ko' ? '불러오는 중...' : 'Loading...'}</div>`;
+			gistListContainer.innerHTML = html`<div class="help" style="text-align:center; padding:12px">${currentLanguage === 'ko' ? '불러오는 중...' : 'Loading...'}</div>`;
 			gistPreviewSection.style.display = 'none';
 
 			try {
@@ -4820,27 +4810,27 @@
 				renderGistList();
 			} catch (e) {
 				console.error('[Gist] Failed to load:', e);
-				gistListContainer.innerHTML = `<div class="help" style="text-align:center; padding:12px; color:#ff5b5b">${currentLanguage === 'ko' ? '불러오기 실패' : 'Failed to load'}</div>`;
+				gistListContainer.innerHTML = html`<div class="help" style="text-align:center; padding:12px; color:#ff5b5b">${currentLanguage === 'ko' ? '불러오기 실패' : 'Failed to load'}</div>`;
 			}
 		}
 
 		// Render gist list
 		function renderGistList() {
 			if (userGists.length === 0) {
-				gistListContainer.innerHTML = `<div class="help" style="text-align:center; padding:12px">${currentLanguage === 'ko' ? '저장된 프리셋이 없습니다' : 'No saved presets'}</div>`;
+				gistListContainer.innerHTML = html`<div class="help" style="text-align:center; padding:12px">${currentLanguage === 'ko' ? '저장된 프리셋이 없습니다' : 'No saved presets'}</div>`;
 				return;
 			}
 
-			gistListContainer.innerHTML = userGists.map((g, idx) => {
+			gistListContainer.innerHTML = html`${userGists.map((g, idx) => {
 				const date = new Date(g.updated_at).toLocaleDateString(currentLanguage === 'ko' ? 'ko-KR' : 'en-US');
 				const desc = g.description || (currentLanguage === 'ko' ? '(설명 없음)' : '(No description)');
-				return `<div class="gist-item" data-idx="${idx}">
+				return html`<div class="gist-item" data-idx="${idx}">
 					<div style="flex:1">
 						<div class="gist-name">${desc}</div>
 						<div class="gist-date">${date}</div>
 					</div>
 				</div>`;
-			}).join('');
+			})}`;
 
 			// Add click handlers
 			gistListContainer.querySelectorAll('.gist-item').forEach(item => {
@@ -4866,7 +4856,7 @@
 
 			// Fetch full gist data to show preview
 			try {
-				const token = getCookie('kv_github_token');
+				const token = loginStore.get('kv_github_token');
 				const res = await fetch(`https://api.github.com/gists/${selectedGist.id}`, {
 					headers: token ? { 'Authorization': `token ${token}` } : {}
 				});
@@ -4919,12 +4909,12 @@
 		// ============= Google Drive Functions =============
 		async function loadGoogleDrivePresets() {
 			if (!window.googleAuth) {
-				gistListContainer.innerHTML = `<div class="help" style="text-align:center; padding:12px">${currentLanguage === 'ko' ? '로그인이 필요합니다' : 'Login required'}</div>`;
+				gistListContainer.innerHTML = html`<div class="help" style="text-align:center; padding:12px">${currentLanguage === 'ko' ? '로그인이 필요합니다' : 'Login required'}</div>`;
 				return;
 			}
 			
 			currentCloudProvider = 'google';
-			gistListContainer.innerHTML = `<div class="help" style="text-align:center; padding:12px">${currentLanguage === 'ko' ? '불러오는 중...' : 'Loading...'}</div>`;
+			gistListContainer.innerHTML = html`<div class="help" style="text-align:center; padding:12px">${currentLanguage === 'ko' ? '불러오는 중...' : 'Loading...'}</div>`;
 			gistPreviewSection.style.display = 'none';
 			
 			try {
@@ -4937,26 +4927,26 @@
 				renderGoogleDriveList();
 			} catch (e) {
 				console.error('[GoogleDrive] Failed to load:', e);
-				gistListContainer.innerHTML = `<div class="help" style="text-align:center; padding:12px; color:#ff5b5b">${currentLanguage === 'ko' ? '불러오기 실패' : 'Failed to load'}</div>`;
+				gistListContainer.innerHTML = html`<div class="help" style="text-align:center; padding:12px; color:#ff5b5b">${currentLanguage === 'ko' ? '불러오기 실패' : 'Failed to load'}</div>`;
 			}
 		}
 		
 		function renderGoogleDriveList() {
 			if (googleDriveFiles.length === 0) {
-				gistListContainer.innerHTML = `<div class="help" style="text-align:center; padding:12px">${currentLanguage === 'ko' ? '저장된 프리셋이 없습니다' : 'No saved presets'}</div>`;
+				gistListContainer.innerHTML = html`<div class="help" style="text-align:center; padding:12px">${currentLanguage === 'ko' ? '저장된 프리셋이 없습니다' : 'No saved presets'}</div>`;
 				return;
 			}
 			
-			gistListContainer.innerHTML = googleDriveFiles.map((f, idx) => {
+			gistListContainer.innerHTML = html`${googleDriveFiles.map((f, idx) => {
 				const date = new Date(f.modifiedTime).toLocaleDateString(currentLanguage === 'ko' ? 'ko-KR' : 'en-US');
 				const name = f.name.replace('.json', '');
-				return `<div class="gist-item" data-idx="${idx}">
+				return html`<div class="gist-item" data-idx="${idx}">
 					<div style="flex:1">
 						<div class="gist-name">${name}</div>
 						<div class="gist-date">${date}</div>
 					</div>
 				</div>`;
-			}).join('');
+			})}`;
 			
 			// Add click handlers
 			gistListContainer.querySelectorAll('.gist-item').forEach(item => {
@@ -5057,7 +5047,7 @@
 			exportLoginRequired.style.display = 'block';
 			
 			// Update gist list
-			gistListContainer.innerHTML = `<div class="help" style="text-align:center; padding:12px">${currentLanguage === 'ko' ? '로그인이 필요합니다' : 'Login required'}</div>`;
+			gistListContainer.innerHTML = html`<div class="help" style="text-align:center; padding:12px">${currentLanguage === 'ko' ? '로그인이 필요합니다' : 'Login required'}</div>`;
 		}
 
 		// Modal open/close handlers
@@ -5114,29 +5104,29 @@
 			const lines = [];
 			
 			// Style groups info
-			lines.push(`<div style="margin-bottom:6px"><strong>${currentLanguage === 'ko' ? '🎨 스타일 그룹' : '🎨 Style Groups'}</strong></div>`);
+			lines.push(html`<div style="margin-bottom:6px"><strong>${currentLanguage === 'ko' ? '🎨 스타일 그룹' : '🎨 Style Groups'}</strong></div>`);
 			if (styleGroupCount > 0) {
-				lines.push(`<div style="margin-left:12px">• ${currentLanguage === 'ko' ? '총 그룹' : 'Total groups'}: ${styleGroupCount}${currentLanguage === 'ko' ? '개' : ''}</div>`);
+				lines.push(html`<div style="margin-left:12px">• ${currentLanguage === 'ko' ? '총 그룹' : 'Total groups'}: ${styleGroupCount}${currentLanguage === 'ko' ? '개' : ''}</div>`);
 				if (imageGroupCount > 0) {
-					lines.push(`<div style="margin-left:12px">• ${currentLanguage === 'ko' ? '이미지 사용' : 'With images'}: ${imageGroupCount}${currentLanguage === 'ko' ? '개' : ''}</div>`);
+					lines.push(html`<div style="margin-left:12px">• ${currentLanguage === 'ko' ? '이미지 사용' : 'With images'}: ${imageGroupCount}${currentLanguage === 'ko' ? '개' : ''}</div>`);
 				}
 			} else {
-				lines.push(`<div style="margin-left:12px; color:var(--muted)">${currentLanguage === 'ko' ? '설정된 그룹 없음' : 'No groups configured'}</div>`);
+				lines.push(html`<div style="margin-left:12px; color:var(--muted)">${currentLanguage === 'ko' ? '설정된 그룹 없음' : 'No groups configured'}</div>`);
 			}
 			
 			// Overlay settings info
-			lines.push(`<div style="margin-top:8px; margin-bottom:6px"><strong>${currentLanguage === 'ko' ? '⚙️ 오버레이 설정' : '⚙️ Overlay Settings'}</strong></div>`);
-			lines.push(`<div style="margin-left:12px">• ${currentLanguage === 'ko' ? '레이아웃' : 'Layout'}: ${cols} × ${rows}</div>`);
+			lines.push(html`<div style="margin-top:8px; margin-bottom:6px"><strong>${currentLanguage === 'ko' ? '⚙️ 오버레이 설정' : '⚙️ Overlay Settings'}</strong></div>`);
+			lines.push(html`<div style="margin-left:12px">• ${currentLanguage === 'ko' ? '레이아웃' : 'Layout'}: ${cols} × ${rows}</div>`);
 			
 			// Chip background display
 			if (chipBg === '🖼️ 이미지' || chipBg === 'gradient') {
-				lines.push(`<div style="margin-left:12px">• ${currentLanguage === 'ko' ? '칩 배경' : 'Chip BG'}: ${chipBg === 'gradient' ? '그라데이션' : chipBg}</div>`);
+				lines.push(html`<div style="margin-left:12px">• ${currentLanguage === 'ko' ? '칩 배경' : 'Chip BG'}: ${chipBg === 'gradient' ? '그라데이션' : chipBg}</div>`);
 			} else {
-				lines.push(`<div style="margin-left:12px">• ${currentLanguage === 'ko' ? '칩 색상' : 'Chip colors'}: <span style="display:inline-block;width:14px;height:14px;background:${chipBg};border-radius:3px;vertical-align:middle;border:1px solid var(--border)"></span> / <span style="display:inline-block;width:14px;height:14px;background:${chipFg};border-radius:3px;vertical-align:middle;border:1px solid var(--border)"></span></div>`);
+				lines.push(html`<div style="margin-left:12px">• ${currentLanguage === 'ko' ? '칩 색상' : 'Chip colors'}: <span style="display:inline-block;width:14px;height:14px;background:${chipBg};border-radius:3px;vertical-align:middle;border:1px solid var(--border)"></span> / <span style="display:inline-block;width:14px;height:14px;background:${chipFg};border-radius:3px;vertical-align:middle;border:1px solid var(--border)"></span></div>`);
 			}
-			lines.push(`<div style="margin-left:12px">• ${currentLanguage === 'ko' ? '정렬' : 'Align'}: ${ov_align?.value || 'left'}</div>`);
+			lines.push(html`<div style="margin-left:12px">• ${currentLanguage === 'ko' ? '정렬' : 'Align'}: ${ov_align?.value || 'left'}</div>`);
 			
-			previewEl.innerHTML = lines.join('');
+			previewEl.innerHTML = html`${lines}`;
 		}
 		
 		closeImport.addEventListener('click', () => {
@@ -5172,9 +5162,9 @@
 
 		// Header Logout button
 		headerLogoutBtn.addEventListener('click', () => {
-			deleteCookie('kv_github_token');
-			deleteCookie('kv_google_auth');
-			deleteCookie('kv_last_provider');
+			loginStore.remove('kv_github_token');
+			loginStore.remove('kv_google_auth');
+			loginStore.remove('kv_last_provider');
 			if (typeof CloudAuth !== 'undefined') {
 				CloudAuth.clearAuth();
 			}
@@ -5403,7 +5393,7 @@
 		
 		function updateExportProgress(percent, message) {
 			gistExportResult.style.display = 'block';
-			gistExportResult.innerHTML = `<div style="display:flex;align-items:center;gap:8px">
+			gistExportResult.innerHTML = html`<div style="display:flex;align-items:center;gap:8px">
 				<div style="flex:1;height:6px;background:rgba(255,255,255,0.1);border-radius:3px;overflow:hidden">
 					<div style="width:${percent}%;height:100%;background:linear-gradient(90deg,#238636,#2ea043);transition:width 0.3s"></div>
 				</div>
@@ -5448,12 +5438,12 @@
 					await new Promise(r => setTimeout(r, 500));
 					
 					gistExportResult.style.display = 'block';
-					gistExportResult.innerHTML = `${currentLanguage === 'ko' ? '✅ 성공! Google Drive에 저장됨:' : '✅ Success! Saved to Google Drive:'} <code style="background:#2a3040; padding:2px 6px; border-radius:4px">${filename}</code>`;
+					gistExportResult.innerHTML = html`${currentLanguage === 'ko' ? '✅ 성공! Google Drive에 저장됨:' : '✅ Success! Saved to Google Drive:'} <code style="background:#2a3040; padding:2px 6px; border-radius:4px">${filename}</code>`;
 					// Refresh list
 					loadGoogleDrivePresets();
 				} else {
 					// GitHub Gist export
-					const token = getCookie('kv_github_token');
+					const token = loginStore.get('kv_github_token');
 					if (!token) {
 						throw new Error(currentLanguage === 'ko' ? '로그인이 필요합니다' : 'Login required');
 					}
@@ -5483,7 +5473,7 @@
 						await new Promise(r => setTimeout(r, 500));
 						
 					gistExportResult.style.display = 'block';
-						gistExportResult.innerHTML = `${currentLanguage === 'ko' ? '✅ 성공! Gist ID:' : '✅ Success! Gist ID:'} <code style="background:#2a3040; padding:2px 6px; border-radius:4px">${result.id}</code>`;
+						gistExportResult.innerHTML = html`${currentLanguage === 'ko' ? '✅ 성공! Gist ID:' : '✅ Success! Gist ID:'} <code style="background:#2a3040; padding:2px 6px; border-radius:4px">${result.id}</code>`;
 						// Refresh list
 						loadUserGists();
 				} else {
@@ -5492,7 +5482,7 @@
 				}
 			} catch (e) {
 				gistExportResult.style.display = 'block';
-				gistExportResult.innerHTML = `<span style="color:#ff5b5b">❌ ${currentLanguage === 'ko' ? '실패:' : 'Failed:'} ${e.message}</span>`;
+				gistExportResult.innerHTML = html`<span style="color:#ff5b5b">❌ ${currentLanguage === 'ko' ? '실패:' : 'Failed:'} ${e.message}</span>`;
 			} finally {
 				isExporting = false;
 				gistExportBtn.disabled = false;

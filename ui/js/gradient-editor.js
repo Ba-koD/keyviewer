@@ -55,15 +55,15 @@ class GradientEditor {
     render() {
         if (!this.stopsContainer) return;
         
-        this.stopsContainer.innerHTML = this.stops.map((stop, idx) => `
+        this.stopsContainer.innerHTML = html`${this.stops.map((stop, idx) => html`
             <div class="grad-stop-row" style="display:flex; gap:4px; align-items:center" data-idx="${idx}">
                 <input type="color" value="${stop.color}" style="width:32px;height:24px" data-action="color" data-idx="${idx}"/>
                 <input type="text" value="${stop.color}" style="flex:1;font-family:monospace;font-size:11px" data-action="colorText" data-idx="${idx}"/>
                 <input type="number" min="0" max="100" value="${stop.position}" style="width:45px;font-size:11px" data-action="position" data-idx="${idx}"/>
                 <span style="font-size:10px">%</span>
-                ${this.stops.length > 2 ? `<button data-action="remove" data-idx="${idx}" style="padding:1px 4px;font-size:11px;color:#ff5b5b">✕</button>` : ''}
+                ${this.stops.length > 2 ? html`<button data-action="remove" data-idx="${idx}" style="padding:1px 4px;font-size:11px;color:#ff5b5b">✕</button>` : ''}
             </div>
-        `).join('');
+        `)}`;
         
         // Bind stop events
         this.stopsContainer.querySelectorAll('[data-action]').forEach(el => {

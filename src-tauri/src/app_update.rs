@@ -473,13 +473,7 @@ fn download_update_asset(update: &ReleaseUpdate) -> Result<PathBuf, String> {
         &update.asset_name,
     )?;
 
-    let staging_dir = std::env::temp_dir().join(format!(
-        "keyqueueviewer-update-{}-{}",
-        update.latest_version,
-        std::process::id()
-    ));
-    fs::create_dir_all(&staging_dir)
-        .map_err(|e| format!("Failed to create {}: {}", staging_dir.display(), e))?;
+    let staging_dir = create_staging_dir(&std::env::temp_dir(), &update.latest_version)?;
 
     let output = staging_dir.join(UpdatePlatform::current().staged_file_name());
     fs::write(&output, &bytes)
@@ -493,6 +487,28 @@ fn download_update_asset(update: &ReleaseUpdate) -> Result<PathBuf, String> {
     }
 
     Ok(output)
+}
+
+/// The checked file waits here until this process has exited. The name is random and an
+/// existing directory is refused, because on a shared /tmp another user could otherwise
+/// prepare the directory and swap the file after the signature check.
+fn create_staging_dir(parent: &Path, version: &str) -> Result<PathBuf, String> {
+    let dir = parent.join(format!(
+        "keyqueueviewer-update-{}-{}",
+        version,
+        crate::local_guard::random_hex(16)?
+    ));
+    #[allow(unused_mut)]
+    let mut builder = fs::DirBuilder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        builder.mode(0o700);
+    }
+    builder
+        .create(&dir)
+        .map_err(|e| format!("Failed to create {}: {}", dir.display(), e))?;
+    Ok(dir)
 }
 
 fn http_client() -> Result<Client, String> {
@@ -565,7 +581,7 @@ fn schedule_replace_and_restart(downloaded_exe: &Path, current_exe: &Path) -> Re
         log = powershell_literal(&log_file),
     );
 
-    Command::new("powershell.exe")
+    Command::new(crate::system_tool::path("powershell"))
         .args([
             "-NoProfile",
             "-ExecutionPolicy",
@@ -664,6 +680,24 @@ mod tests {
     fn parses_tag_versions() {
         assert_eq!(parse_version("v1.2.3").unwrap().to_string(), "1.2.3");
         assert_eq!(parse_version("1.2").unwrap().to_string(), "1.2.0");
+    }
+
+    #[test]
+    fn update_folder_is_new_private_and_unpredictable() {
+        let parent = std::env::temp_dir();
+        let first = create_staging_dir(&parent, "9.9.9").unwrap();
+        let second = create_staging_dir(&parent, "9.9.9").unwrap();
+        assert_ne!(first, second);
+        // A folder that someone else prepared is refused, not reused.
+        assert!(fs::DirBuilder::new().create(&first).is_err());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = fs::metadata(&first).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o700);
+        }
+        fs::remove_dir(&first).unwrap();
+        fs::remove_dir(&second).unwrap();
     }
 
     #[test]
