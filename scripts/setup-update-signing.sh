@@ -20,7 +20,7 @@ if ! command -v minisign >/dev/null; then
 fi
 [ ! -e "$KEY_FILE" ] || fail "$KEY_FILE 파일이 이미 있습니다. 덮어쓰지 않습니다."
 if grep -qv '^untrusted comment:' "$PUB"; then
-  fail "$PUB에 이미 키가 있습니다. 바꾸면 기존 사용자가 앱에서 업데이트할 수 없습니다."
+  fail "${PUB}에 이미 키가 있습니다. 바꾸면 기존 사용자가 앱에서 업데이트할 수 없습니다."
 fi
 
 # 커밋할 이름이 없으면 이 저장소에만 GitHub 계정 정보로 설정
@@ -36,12 +36,21 @@ read -r -s -p "한 번 더: " again; echo
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-(umask 077; printf '%s\n%s\n' "$password" "$password" | minisign -G -p "$tmp/key.pub" -s "$KEY_FILE" >/dev/null)
+# minisign 2는 기본으로 SLH-DSA 키를 만드는데, sign 작업이 쓰는 Ubuntu의 minisign은 이 키로 서명하지 못한다.
+# Ed25519 키를 고르는 -E는 minisign 2에만 있고, 그 전 버전은 항상 Ed25519 키를 만든다.
+ed25519=""
+case "$(minisign -h 2>&1 || true)" in *"[-E]"*) ed25519="-E" ;; esac
+(umask 077; printf '%s\n%s\n' "$password" "$password" | minisign -G $ed25519 -p "$tmp/key.pub" -s "$tmp/key" >/dev/null)
+case "$(grep -v '^untrusted comment:' "$tmp/key.pub")" in
+  RW*) ;;
+  *) fail "Ed25519 키가 만들어지지 않아 등록하지 않았습니다." ;;
+esac
 
 # 등록하기 전에 키와 비밀번호로 실제 서명이 되는지 확인
 echo test > "$tmp/file"
-printf '%s\n' "$password" | minisign -S -s "$KEY_FILE" -m "$tmp/file" >/dev/null
+printf '%s\n' "$password" | minisign -S -s "$tmp/key" -m "$tmp/file" >/dev/null
 minisign -V -q -p "$tmp/key.pub" -m "$tmp/file"
+mv "$tmp/key" "$KEY_FILE"
 
 gh api -X PUT "repos/$REPO/environments/release-signing" \
   -F 'deployment_branch_policy[protected_branches]=false' \

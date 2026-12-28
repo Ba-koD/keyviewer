@@ -955,6 +955,16 @@ mod tests {
     }
 
     #[test]
+    fn the_embedded_key_is_one_the_release_workflow_can_sign_with() {
+        // minisign 2 creates SLH-DSA keys by default, and the minisign on the release
+        // runner cannot sign with those. "RW" is how every Ed25519 key starts.
+        if let Some(key) = signing_key(SIGNING_KEY_FILE) {
+            assert!(key.starts_with("RW"), "not an Ed25519 key: {}", key);
+            assert!(PublicKey::from_base64(key).is_ok());
+        }
+    }
+
+    #[test]
     fn a_placeholder_key_blocks_updates_instead_of_skipping_the_check() {
         let placeholder = "untrusted comment: not created yet\n";
 
