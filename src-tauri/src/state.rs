@@ -391,6 +391,8 @@ pub struct AppState {
     pub event_tx: Option<watch::Sender<Vec<String>>>,
     // Cache buster to invalidate OBS/browser cache on start/config change
     pub cache_buster: u64,
+    // Lets OBS files exported from /obs-local-file open the key stream
+    pub overlay_token: String,
 }
 
 impl AppState {
@@ -405,6 +407,7 @@ impl AppState {
             server_alive: false,
             event_tx: None,
             cache_buster: 0,
+            overlay_token: String::new(),
         }
     }
 

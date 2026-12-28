@@ -326,7 +326,7 @@ const CREATE_NO_WINDOW: u32 = 0x08000000;
 
 #[cfg(target_os = "windows")]
 fn hidden_command(program: &str) -> Command {
-    let mut command = Command::new(program);
+    let mut command = Command::new(crate::system_tool::path(program));
     command.creation_flags(CREATE_NO_WINDOW);
     command
 }
@@ -1024,7 +1024,7 @@ pub fn load_key_images_config() -> KeyImagesConfig {
         let file_path = config_dir.join("key_images.json");
         if let Ok(json) = std::fs::read_to_string(&file_path) {
             if let Ok(config) = serde_json::from_str(&json) {
-                return config;
+                return crate::style_guard::clean(config);
             }
         }
     }
@@ -1050,11 +1050,52 @@ pub fn load_key_style_config() -> KeyStyleConfig {
         let file_path = config_dir.join("key_style.json");
         if let Ok(json) = std::fs::read_to_string(&file_path) {
             if let Ok(config) = serde_json::from_str(&json) {
-                return config;
+                return crate::style_guard::clean(config);
             }
         }
     }
     KeyStyleConfig::default()
+}
+
+const OVERLAY_TOKEN_FILE: &str = "overlay_token";
+const OVERLAY_TOKEN_BYTES: usize = 32;
+
+/// The token exported OBS files use to open the key stream. It is kept between runs so
+/// those files keep working. Resetting the settings replaces it, which revokes every
+/// file exported before.
+pub fn load_or_create_overlay_token() -> String {
+    let result = get_config_dir().and_then(|dir| overlay_token_in(&dir));
+    result.unwrap_or_else(|e| {
+        eprintln!("[Overlay] Exported OBS files will stop working after a restart: {e}");
+        // An empty token matches nothing, so this stays closed if even that fails.
+        crate::local_guard::random_hex(OVERLAY_TOKEN_BYTES).unwrap_or_default()
+    })
+}
+
+fn overlay_token_in(dir: &std::path::Path) -> Result<String, String> {
+    let path = dir.join(OVERLAY_TOKEN_FILE);
+    if let Ok(saved) = std::fs::read_to_string(&path) {
+        let saved = saved.trim();
+        if saved.len() == OVERLAY_TOKEN_BYTES * 2 && saved.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Ok(saved.to_string());
+        }
+    }
+
+    let token = crate::local_guard::random_hex(OVERLAY_TOKEN_BYTES)?;
+    // Drop a damaged file first: the mode below only applies to a new one.
+    let _ = std::fs::remove_file(&path);
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    options
+        .open(&path)
+        .and_then(|mut file| std::io::Write::write_all(&mut file, token.as_bytes()))
+        .map_err(|e| format!("Failed to write {}: {}", path.display(), e))?;
+    Ok(token)
 }
 
 fn get_config_dir() -> Result<std::path::PathBuf, String> {
@@ -1099,6 +1140,10 @@ fn get_config_dir() -> Result<std::path::PathBuf, String> {
 
 /// Reset all settings by deleting the registry key or UserDefaults
 pub fn reset_all_settings() -> Result<(), String> {
+    if let Ok(dir) = get_config_dir() {
+        let _ = std::fs::remove_file(dir.join(OVERLAY_TOKEN_FILE));
+    }
+
     #[cfg(target_os = "windows")]
     {
         if let Err(e) = set_startup_registration(false) {
@@ -1170,5 +1215,40 @@ pub fn reset_all_settings() -> Result<(), String> {
         file_store::clear();
         println!("Settings file cleared successfully");
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn overlay_token_survives_restarts_and_replaces_damaged_files() {
+        let dir = std::env::temp_dir().join(format!(
+            "keyviewer-token-test-{}",
+            crate::local_guard::random_hex(8).unwrap()
+        ));
+        std::fs::create_dir(&dir).unwrap();
+        let file = dir.join(OVERLAY_TOKEN_FILE);
+
+        let first = overlay_token_in(&dir).unwrap();
+        assert_eq!(first.len(), OVERLAY_TOKEN_BYTES * 2);
+        assert_eq!(overlay_token_in(&dir).unwrap(), first);
+
+        for damaged in ["", "short", &"z".repeat(OVERLAY_TOKEN_BYTES * 2)] {
+            std::fs::write(&file, damaged).unwrap();
+            let renewed = overlay_token_in(&dir).unwrap();
+            assert_eq!(renewed.len(), OVERLAY_TOKEN_BYTES * 2);
+            assert_ne!(renewed, damaged);
+            assert_eq!(overlay_token_in(&dir).unwrap(), renewed);
+        }
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&file).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600);
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

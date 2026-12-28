@@ -8,9 +8,13 @@ mod keyboard;
 mod linux_desktop;
 #[cfg(target_os = "linux")]
 mod linux_input;
+mod local_guard;
 mod server;
 mod settings;
 mod state;
+mod style_guard;
+#[cfg(target_os = "windows")]
+mod system_tool;
 mod tray;
 mod window_info;
 
@@ -47,7 +51,7 @@ const CREATE_NO_WINDOW: u32 = 0x08000000;
 
 #[cfg(target_os = "windows")]
 fn hidden_command(program: &str) -> Command {
-    let mut command = Command::new(program);
+    let mut command = Command::new(system_tool::path(program));
     command.creation_flags(CREATE_NO_WINDOW);
     command
 }
@@ -379,6 +383,10 @@ fn stop_server(handle: State<AppHandle>) -> Result<(), String> {
 
 #[tauri::command]
 fn open_url(url: String) -> Result<(), String> {
+    // Anything else would let the opener start local programs.
+    if !(url.starts_with("http://") || url.starts_with("https://")) {
+        return Err("Only web addresses can be opened".to_string());
+    }
     open::that(&url).map_err(|e| format!("Failed to open URL: {}", e))
 }
 
@@ -977,6 +985,8 @@ fn main() {
     // Load key style config from file
     initial_state.app_config.key_style = settings::load_key_style_config();
     println!("Loaded key style config");
+
+    initial_state.overlay_token = settings::load_or_create_overlay_token();
 
     let app_state = Arc::new(RwLock::new(initial_state));
 

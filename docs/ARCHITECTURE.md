@@ -123,7 +123,10 @@ overlay.html (실시간 키 표시)
 | 파일 | 줄 수(약) | 역할 |
 |------|-----------|------|
 | `main.rs` | ~1023 | 앱 진입점, IPC 커맨드 18개, 시스템 트레이, 권한 체크, 싱글 인스턴스 |
-| `server.rs` | ~812 | axum HTTP/WS 서버. 라우터, 정적 파일 임베드, WS 핸들러, OBS 파일 생성 |
+| `server.rs` | ~1380 | axum HTTP/WS 서버. 라우터, 정적 파일 임베드, WS 핸들러, OBS 파일 생성, 라우트·화면 보안 테스트 |
+| `local_guard.rs` | ~350 | 로컬 서버 접근 규칙 (§4.1 접근 규칙) |
+| `style_guard.rs` | ~280 | 스타일 값에서 외부 주소 제거 (§4.1 스타일 값 검사) |
+| `system_tool.rs` | ~80 | Windows 시스템 도구의 전체 경로 (관리자 권한으로 실행되므로 이름만으로 실행 금지) |
 | `keyboard.rs` | ~922 | 플랫폼별 키보드 입력 감지. Windows 폴링/macOS CGEventTap/Linux rdev |
 | `settings.rs` | ~588 | 영속 설정. Windows 레지스트리/macOS UserDefaults/JSON 파일 |
 | `state.rs` | ~524 | 인메모리 상태. AppState, OverlayConfig, KeyStyleConfig 등 구조체 |
@@ -292,8 +295,8 @@ overlay.html (실시간 키 표시)
 `CloudAuth` IIFE 모듈:
 - OAuth 프록시 URL: `https://keyviewer-oauth.rudghrnt.workers.dev`
 - GitHub Gist + Google Drive 두 프로바이더
-- 쿠키 관리: `kv_github_token`, `kv_google_auth` (1년 유효)
-- URL fragment(`#`)에서 토큰 수신 (보안)
+- 로그인 저장: `kv_github_token`, `kv_google_auth` (localStorage)
+- URL fragment(`#`)에서 토큰 수신. 같은 탭에서 시작한 로그인만 받음
 - Google Drive 파일 CRUD (`GoogleDrive` 내부 객체)
 - 모달 UI 생성/표시
 
@@ -314,6 +317,33 @@ overlay.html (실시간 키 표시)
 | `/static/favicon.ico` | GET | ICO | Cache 1h | 파비콘 |
 | `/js/{name}.js` | GET | JS | no-cache | JS 모듈 (utils/gradient-editor/chip-preview/cloud-auth) |
 | `/obs-local-file` | GET | HTML (generated) | no-cache | OBS 로컬 파일. `overlay.html` 기반 + CSS 인라인 + 포트 바인딩 + 현재 설정 스냅샷 |
+
+#### 접근 규칙 (`local_guard.rs`)
+
+서버는 127.0.0.1에만 열리지만, 사용자가 연 모든 웹 페이지가 이 주소에 요청할 수 있습니다. 키 입력을 보내는 서버이므로 모든 라우트가 아래 규칙을 먼저 통과해야 하고, 통과하지 못하면 403입니다.
+
+| 요청 | 결과 |
+|------|------|
+| `Host`가 `localhost`/`127.0.0.1`이 아님 (DNS rebinding) | 거부 |
+| 페이지(`/`, `/overlay`, `/control`) 열기 | 허용 - OAuth 프록시가 `/control`로 돌려보냄 |
+| `Origin`이 `Host`와 같음 (OBS 브라우저 소스, 컨트롤 패널) | 허용 |
+| `Origin` 없음 + `Sec-Fetch-Site`가 다른 사이트 | 거부 |
+| `/ws` + 올바른 `token` (내보낸 OBS 파일) | 허용 |
+| `/ws` + OBS 로컬 파일 출처(`http://absolute`, `file://`) + OBS user agent (v1.1.8 이하에서 내보낸 파일) | 허용 |
+| 그 외 `Origin` (`null` 포함) | 거부 |
+
+- CORS 헤더는 보내지 않습니다. `Access-Control-Allow-Origin`을 추가하지 마세요.
+- `null`은 허용 목록에 넣으면 안 됩니다. 어떤 웹 페이지든 sandbox iframe으로 만들 수 있는 값입니다.
+- 새 라우트는 `is_page()`에 추가하지 않는 한 자동으로 보호되고, `server.rs`의 테스트가 라우트 목록 전체를 검사합니다.
+- `token`은 설정 디렉터리의 `overlay_token`에 저장됩니다. 설정을 초기화하면 새로 만들어지고, 이전에 내보낸 파일은 OBS 밖에서 연결할 수 없습니다.
+- 같은 컴퓨터에서 실행되는 일반 프로그램은 헤더를 마음대로 보낼 수 있으므로 이 규칙으로 막을 수 없습니다.
+
+#### 스타일 값 검사 (`style_guard.rs`)
+
+프리셋은 사용자끼리 공유하고 오버레이는 누른 키마다 스타일을 고릅니다. 키 이미지가 외부 주소면 그 서버가 어떤 키를 눌렀는지 알 수 있으므로, 저장·불러오기 시 다음만 남깁니다.
+
+- `image`: `data:image/...;base64,` 만 (컨트롤 패널은 항상 이 형식으로 저장)
+- 그 외 스타일 값: 색상·그라디언트 함수만. `url()`, `image-set()` 등은 제거
 
 #### REST API
 
@@ -336,7 +366,7 @@ overlay.html (실시간 키 표시)
 
 #### WebSocket (`/ws`)
 
-**연결**: `ws://localhost:{port}/ws`
+**연결**: `ws://localhost:{port}/ws` (내보낸 OBS 파일은 `?token=` 포함)
 
 **서버 → 클라이언트 메시지**:
 ```json
@@ -661,6 +691,7 @@ main.rs 시작
 | `save_key_images_config()` / `load_key_images_config()` | W/R | 키 이미지 JSON |
 | `save_key_style_config()` / `load_key_style_config()` | W/R | 키 스타일 JSON |
 | `set_windows_startup()` | W | Windows 작업 스케줄러 |
+| `load_or_create_overlay_token()` | R/W | 내보낸 OBS 파일용 토큰 (`overlay_token`) |
 | `reset_all_settings()` | W | 모든 설정 삭제 |
 | `get_config_dir()` | R | 플랫폼별 설정 디렉터리 경로 |
 
@@ -731,7 +762,8 @@ styleGroups[n] → "all" type?            → 폴백 적용
 
 **로컬 파일 소스** (대안):
 - `/obs-local-file` 엔드포인트에서 `overlay.html` 기반 다운로드 HTML 생성
-- CSS 인라인, 포트 바인딩, 현재 overlay/key-style/key-images 스냅샷 포함
+- CSS 인라인, 포트 바인딩, 접근 토큰, 현재 overlay/key-style/key-images 스냅샷 포함
+- 토큰이 들어 있으므로 이 파일을 다른 사람에게 주지 않습니다
 - WS 재연결 및 서버 설정 재동기화 로직 내장
 
 ---
@@ -766,7 +798,7 @@ styleGroups[n] → "all" type?            → 폴백 적용
                                        ▼
                                 ┌──────────────┐
                                 │ control.html │
-                                │ 쿠키에 저장   │
+                                │ localStorage │
                                 └──────────────┘
 ```
 
@@ -801,12 +833,21 @@ Gist (비공개)/
 
 ### 8.5 클라이언트 토큰 저장
 
-| 쿠키 | 내용 | 유효기간 |
-|------|------|----------|
-| `kv_github_token` | GitHub access_token (문자열) | 1년 |
-| `kv_google_auth` | JSON `{access_token, refresh_token, email, picture}` | 1년 |
+| localStorage 키 | 내용 |
+|------|------|
+| `kv_github_token` | GitHub access_token (문자열) |
+| `kv_google_auth` | JSON `{access_token, refresh_token, email, picture}` |
+| `kv_last_provider` | 마지막으로 쓴 프로바이더 |
+| `kv_cookies_moved` | v1.1.8 이하의 쿠키를 옮겼는지 여부 |
 
-**토큰 수신**: URL fragment(`#`)에서 파싱 → 쿠키 저장 → `history.replaceState`로 URL 정리
+- 쿠키는 localhost의 모든 포트가 공유해서 다른 로컬 서버가 읽을 수 있으므로 쓰지 않습니다. v1.1.8 이하에서 만든 쿠키는 처음 한 번만 옮기고 지웁니다.
+- **토큰 수신**: 로그인을 시작할 때 `sessionStorage`에 `kv_pending_login`을 남기고, 돌아왔을 때 이 표시가 있어야(30분 이내) 토큰을 저장합니다. 다른 사이트가 `/control#github_token=...` 링크로 남의 계정에 로그인시키는 것을 막습니다.
+
+### 8.6 컨트롤 패널 화면 규칙
+
+- `/control`은 요청마다 새 nonce를 쓰는 CSP를 보냅니다. 인라인 `onclick="..."`은 실행되지 않으므로 `data-click`과 `CLICK_ACTIONS`를 사용합니다.
+- `innerHTML`에는 `utils.js`의 `` html`...` ``만 넣습니다. `${값}`을 자동으로 이스케이프합니다. 어기면 `cargo ktest`가 실패합니다.
+- 새 외부 API를 부르려면 `server.rs`의 `CLOUD_HOSTS`에 주소를 추가합니다.
 
 ---
 
@@ -839,7 +880,7 @@ ktest   = "test --manifest-path src-tauri/Cargo.toml --all-targets --all-feature
 | `serde` / `serde_json` | 1 | 직렬화 |
 | `tokio` | 1 (full) | 비동기 런타임 |
 | `axum` | 0.7 | 웹 프레임워크 |
-| `tower-http` | 0.6 | CORS 미들웨어 |
+| `getrandom` | 0.3 | 토큰·nonce용 난수 |
 | `parking_lot` | 0.12 | 확장 Mutex/RwLock |
 | `once_cell` | 1.19 | 정적 초기화 |
 | `rdev` | 0.5 | 크로스 플랫폼 입력 이벤트 |
@@ -850,7 +891,7 @@ ktest   = "test --manifest-path src-tauri/Cargo.toml --all-targets --all-feature
 | 크레이트 | 용도 |
 |----------|------|
 | `winreg` | 레지스트리 접근 |
-| `windows` | Win32 API (8개 피처) |
+| `windows` | Win32 API (10개 피처) |
 
 **macOS 전용**:
 | 크레이트 | 용도 |
@@ -876,7 +917,8 @@ prepare (ubuntu)
 fmt-clippy-test-linux (ubuntu)
     ├── cargo kfmt
     ├── cargo kclippy
-    └── cargo ktest
+    ├── cargo ktest
+    └── node --test tests/*.test.mjs
 
 build-windows-portable (windows)
     └── cargo kb --release → .exe + .zip

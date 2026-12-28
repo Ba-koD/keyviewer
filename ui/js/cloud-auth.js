@@ -3,50 +3,63 @@
 
 const CloudAuth = (function() {
   const OAUTH_PROXY = 'https://keyviewer-oauth.rudghrnt.workers.dev';
-  const COOKIE_KEY_GITHUB = 'kv_github_token';
-  const COOKIE_KEY_GOOGLE = 'kv_google_auth';
-  const COOKIE_MAX_AGE = 31536000; // 1 year in seconds
+  const KEY_GITHUB = 'kv_github_token';
+  const KEY_GOOGLE = 'kv_google_auth';
+  const KEY_LAST_PROVIDER = 'kv_last_provider';
+  const KEY_COOKIES_MOVED = 'kv_cookies_moved';
+  const KEY_PENDING_LOGIN = 'kv_pending_login';
+  const LOGIN_TIMEOUT_MS = 30 * 60 * 1000;
   
   let currentProvider = null;
   let modalEl = null;
   
-  // ============= Cookie Helpers =============
-  function getCookie(name) {
-    const match = document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)'));
-    return match ? decodeURIComponent(match[2]) : null;
-  }
+  // ============= Token Storage =============
+  // localStorage belongs to this port only. Cookies are shared by every server on
+  // localhost, so another local program could read the login from them.
+  const store = {
+    get: (name) => localStorage.getItem(name),
+    set: (name, value) => localStorage.setItem(name, value),
+    remove: (name) => localStorage.removeItem(name)
+  };
   
-  function setCookie(name, value, maxAge = COOKIE_MAX_AGE) {
-    document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=${maxAge}; SameSite=Strict`;
+  // Moves the login of v1.1.8 and older out of cookies. Only once: a cookie that shows
+  // up later was not written by this app.
+  function moveCookies() {
+    const firstRun = !store.get(KEY_COOKIES_MOVED);
+    for (const name of [KEY_GITHUB, KEY_GOOGLE, KEY_LAST_PROVIDER]) {
+      const match = document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)'));
+      if (!match) continue;
+      try {
+        if (firstRun && !store.get(name)) store.set(name, decodeURIComponent(match[2]));
+      } catch (e) {
+        console.warn('Ignored an unreadable login cookie:', name);
+      }
+      document.cookie = `${name}=; path=/; max-age=0; SameSite=Strict`;
+    }
+    store.set(KEY_COOKIES_MOVED, '1');
   }
-  
-  function deleteCookie(name) {
-    document.cookie = `${name}=; path=/; max-age=0; SameSite=Strict`;
-  }
+  moveCookies();
   
   // ============= Token Management =============
   function getGitHubToken() {
-    return getCookie(COOKIE_KEY_GITHUB);
-  }
-  
-  function setGitHubToken(token) {
-    setCookie(COOKIE_KEY_GITHUB, token);
+    return store.get(KEY_GITHUB);
   }
   
   function getGoogleAuth() {
     try {
-      const value = getCookie(COOKIE_KEY_GOOGLE);
+      const value = store.get(KEY_GOOGLE);
       return value ? JSON.parse(value) : null;
     } catch { return null; }
   }
   
   function setGoogleAuth(auth) {
-    setCookie(COOKIE_KEY_GOOGLE, JSON.stringify(auth));
+    store.set(KEY_GOOGLE, JSON.stringify(auth));
   }
   
   function clearAuth() {
-    deleteCookie(COOKIE_KEY_GITHUB);
-    deleteCookie(COOKIE_KEY_GOOGLE);
+    store.remove(KEY_GITHUB);
+    store.remove(KEY_GOOGLE);
+    store.remove(KEY_LAST_PROVIDER);
     currentProvider = null;
   }
   
@@ -80,6 +93,33 @@ const CloudAuth = (function() {
   }
   
   // ============= OAuth Flow =============
+  const isKorean = () => document.documentElement.lang !== 'en';
+  
+  function startLogin(provider) {
+    const port = location.port || '80';
+    const path = location.pathname;
+    // The proxy always returns to localhost, which has its own storage.
+    if (location.hostname !== 'localhost') {
+      alert(isKorean()
+        ? 'localhost 주소로 이동합니다. 이동한 뒤 다시 로그인해 주세요.'
+        : 'Moving to the localhost address. Please log in again there.');
+      location.href = `http://localhost:${port}${path}`;
+      return;
+    }
+    sessionStorage.setItem(KEY_PENDING_LOGIN, JSON.stringify({ provider, at: Date.now() }));
+    location.href = `${OAUTH_PROXY}/auth/${provider}?port=${port}&path=${path}`;
+  }
+  
+  // True once, and only in the tab that started this login. Without it, a link to
+  // /control#github_token=... could log the user into someone else's account and send
+  // their presets there.
+  function takePendingLogin(provider) {
+    let pending = null;
+    try { pending = JSON.parse(sessionStorage.getItem(KEY_PENDING_LOGIN)); } catch (e) {}
+    sessionStorage.removeItem(KEY_PENDING_LOGIN);
+    return pending?.provider === provider && Date.now() - pending.at < LOGIN_TIMEOUT_MS;
+  }
+  
   async function startGitHubAuth() {
     // Check if we have a saved valid token
     const token = getGitHubToken();
@@ -109,9 +149,7 @@ const CloudAuth = (function() {
     }
     
     // No token or validation failed - redirect to OAuth
-    const port = location.port || '8000';
-    const path = location.pathname;
-    window.location.href = `${OAUTH_PROXY}/auth/github?port=${port}&path=${path}`;
+    startLogin('github');
   }
   
   async function startGoogleAuth() {
@@ -134,41 +172,42 @@ const CloudAuth = (function() {
     }
     
     // No refresh token or refresh failed - redirect to OAuth
-    const port = location.port || '8000';
-    const path = location.pathname;
-    window.location.href = `${OAUTH_PROXY}/auth/google?port=${port}&path=${path}`;
+    startLogin('google');
   }
   
+  // Returns the login that just finished: { provider, token } or { provider, auth }
   function handleCallback() {
-    const hash = location.hash;
-    if (!hash || hash.length < 2) return false;
-    const params = new URLSearchParams(hash.substring(1));
-    
-    // GitHub callback
+    const params = new URLSearchParams(location.hash.substring(1));
     const githubToken = params.get('github_token');
-    if (githubToken) {
-      setGitHubToken(githubToken);
-      currentProvider = 'github';
-      // Clean URL
-      history.replaceState({}, '', location.pathname);
-      return true;
-    }
-    
-    // Google callback
     const googleToken = params.get('google_token');
-    if (googleToken) {
-      try {
-        const auth = JSON.parse(atob(googleToken));
-        setGoogleAuth(auth);
-        currentProvider = 'google';
-        history.replaceState({}, '', location.pathname);
-        return true;
-      } catch (e) {
-        console.error('Failed to parse Google token:', e);
-      }
+    if (!githubToken && !googleToken) return null;
+    
+    // Clean URL
+    history.replaceState({}, '', location.pathname);
+    
+    const provider = githubToken ? 'github' : 'google';
+    if (!takePendingLogin(provider)) {
+      console.warn('[OAuth] Ignored a login that was not started here');
+      alert(isKorean()
+        ? '이 창에서 시작한 로그인이 아니라서 무시했습니다. 필요하면 다시 로그인해 주세요.'
+        : 'Ignored a login that was not started in this tab. Please log in again if needed.');
+      return null;
     }
     
-    return false;
+    if (githubToken) {
+      store.set(KEY_GITHUB, githubToken);
+      currentProvider = provider;
+      return { provider, token: githubToken };
+    }
+    try {
+      const auth = JSON.parse(atob(googleToken));
+      setGoogleAuth(auth);
+      currentProvider = provider;
+      return { provider, auth };
+    } catch (e) {
+      console.error('Failed to parse Google token:', e);
+      return null;
+    }
   }
   
   // ============= Login Modal =============
@@ -177,7 +216,7 @@ const CloudAuth = (function() {
     
     modalEl = document.createElement('div');
     modalEl.id = 'cloud-auth-modal';
-    modalEl.innerHTML = `
+    modalEl.innerHTML = html`
       <div class="cam-overlay"></div>
       <div class="cam-dialog">
         <div class="cam-header">
@@ -422,14 +461,9 @@ const CloudAuth = (function() {
     getGoogleAuth,
     refreshGoogleToken,
     clearAuth,
-    GoogleDrive,
-    
-    // Check auth status on load
-    init() {
-      handleCallback();
-      currentProvider = getCurrentProvider();
-      return currentProvider;
-    }
+    startLogin,
+    store,
+    GoogleDrive
   };
 })();
 
