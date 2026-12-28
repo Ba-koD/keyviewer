@@ -1,3 +1,4 @@
+use minisign_verify::{PublicKey, Signature};
 use reqwest::blocking::Client;
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
@@ -17,14 +18,19 @@ const GITHUB_RELEASES_URL: &str =
     "https://api.github.com/repos/Ba-koD/keyviewer/releases?per_page=100";
 const USER_AGENT: &str = "KeyQueueViewer";
 
-/// Oldest release the picker will install. 1.1.7 is the first build that ships the
-/// picker itself, so rolling back past it would strand the user on a version with
-/// no way back short of downloading by hand.
+/// Oldest release the picker will install. 1.1.8 is the first signed release, and
+/// anything older has no signature this build could check.
 const OLDEST_SELECTABLE: VersionParts = VersionParts {
     major: 1,
     minor: 1,
-    patch: 7,
+    patch: 8,
 };
+
+/// Public half of the update signing key. The private half only exists in the
+/// `release-signing` environment, so replacing a release file is not enough to get
+/// it installed. See docs/UPDATE-SIGNING.md.
+const SIGNING_KEY_FILE: &str = include_str!("../update-signing.pub");
+const SIGNATURE_SUFFIX: &str = ".minisig";
 
 /// The release workflow publishes one portable binary per platform. This mirrors
 /// the names it produces so a build only ever offers the asset it can install.
@@ -78,6 +84,9 @@ impl UpdatePlatform {
     /// the file name is the only signal, so those stay strict.
     fn matches(self, name: &str) -> bool {
         let name = name.to_ascii_lowercase();
+        if name.ends_with(SIGNATURE_SUFFIX) {
+            return false;
+        }
         match self {
             Self::Windows => {
                 name.ends_with(".exe") && !name.contains("linux") && !name.contains("macos")
@@ -137,6 +146,8 @@ pub struct ReleaseUpdate {
     pub asset_size: Option<u64>,
     #[serde(skip_serializing)]
     download_url: String,
+    #[serde(skip_serializing)]
+    signature_url: String,
 }
 
 #[derive(Deserialize)]
@@ -183,6 +194,8 @@ pub fn check_latest_release() -> Result<Option<ReleaseUpdate>, String> {
             release.tag_name
         )
     })?;
+    let signature = signature_asset(&release.assets, asset)
+        .ok_or_else(|| format!("Release {} is not signed.", release.tag_name))?;
 
     Ok(Some(ReleaseUpdate {
         current_version: CURRENT_VERSION.to_string(),
@@ -192,6 +205,7 @@ pub fn check_latest_release() -> Result<Option<ReleaseUpdate>, String> {
         asset_name: asset.name.clone(),
         asset_size: asset.size,
         download_url: asset.browser_download_url.clone(),
+        signature_url: signature.browser_download_url.clone(),
     }))
 }
 
@@ -241,7 +255,7 @@ fn fetch_releases(client: &Client) -> Result<Vec<GithubRelease>, String> {
 }
 
 /// Every release that ships a binary this build can actually install, newest
-/// first. Releases without an asset for this platform are left out rather than
+/// first. Releases without a signed asset for this platform are left out rather than
 /// offered as a dead end.
 fn releases_to_options(
     releases: Vec<GithubRelease>,
@@ -256,6 +270,7 @@ fn releases_to_options(
                 return None;
             }
             let asset = select_update_asset_for(&release.assets, version, platform)?;
+            signature_asset(&release.assets, asset)?;
             Some((
                 version,
                 ReleaseOption {
@@ -313,6 +328,8 @@ pub fn install_release(tag: &str) -> Result<(), String> {
             platform.label()
         )
     })?;
+    let signature = signature_asset(&release.assets, asset)
+        .ok_or_else(|| format!("Release {} is not signed.", release.tag_name))?;
 
     install_and_restart(&ReleaseUpdate {
         current_version: CURRENT_VERSION.to_string(),
@@ -322,6 +339,7 @@ pub fn install_release(tag: &str) -> Result<(), String> {
         asset_name: asset.name.clone(),
         asset_size: asset.size,
         download_url: asset.browser_download_url.clone(),
+        signature_url: signature.browser_download_url.clone(),
     })
 }
 
@@ -360,6 +378,56 @@ fn select_update_asset_for(
         .or_else(|| assets.iter().find(|asset| platform.matches(&asset.name)))
 }
 
+/// The detached signature published next to `asset`.
+fn signature_asset<'a>(assets: &'a [GithubAsset], asset: &GithubAsset) -> Option<&'a GithubAsset> {
+    let name = format!("{}{}", asset.name, SIGNATURE_SUFFIX);
+    assets
+        .iter()
+        .find(|candidate| candidate.name.eq_ignore_ascii_case(&name))
+}
+
+/// The base64 key line of a minisign public key file, or `None` for the
+/// placeholder that ships until a key has been created.
+fn signing_key(key_file: &str) -> Option<&str> {
+    key_file
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty() && !line.starts_with("untrusted comment:"))
+}
+
+/// Accepts `data` only if it was signed for exactly this version and file name.
+/// Both are part of the signed comment, so an older build or another platform's
+/// binary cannot be passed off as the requested one.
+fn verify_update(
+    key_file: &str,
+    data: &[u8],
+    signature: &str,
+    version: &str,
+    asset_name: &str,
+) -> Result<(), String> {
+    let key = signing_key(key_file)
+        .ok_or_else(|| "This build has no update signing key, so it cannot update.".to_string())?;
+    let key = PublicKey::from_base64(key)
+        .map_err(|e| format!("The built-in update signing key is invalid: {}", e))?;
+    let signature = Signature::decode(signature)
+        .map_err(|e| format!("The signature of {} is unreadable: {}", asset_name, e))?;
+
+    key.verify(data, &signature, false).map_err(|e| {
+        format!(
+            "{} failed signature verification and was not installed: {}",
+            asset_name, e
+        )
+    })?;
+
+    if signature.trusted_comment() != format!("KBQV {} {}", version, asset_name) {
+        return Err(format!(
+            "The signature of {} belongs to another version or file, so it was not installed.",
+            asset_name
+        ));
+    }
+    Ok(())
+}
+
 fn install_and_restart(update: &ReleaseUpdate) -> Result<(), String> {
     let current_exe = std::env::current_exe()
         .map_err(|e| format!("Failed to resolve current executable: {}", e))?;
@@ -385,6 +453,25 @@ fn download_update_asset(update: &ReleaseUpdate) -> Result<PathBuf, String> {
             update.asset_name
         ));
     }
+
+    let signature = client
+        .get(&update.signature_url)
+        .send()
+        .and_then(|response| response.error_for_status())
+        .and_then(|response| response.text())
+        .map_err(|e| {
+            format!(
+                "Failed to download the signature of {}: {}",
+                update.asset_name, e
+            )
+        })?;
+    verify_update(
+        SIGNING_KEY_FILE,
+        &bytes,
+        &signature,
+        &update.latest_version,
+        &update.asset_name,
+    )?;
 
     let staging_dir = std::env::temp_dir().join(format!(
         "keyqueueviewer-update-{}-{}",
@@ -732,33 +819,21 @@ mod tests {
         }
     }
 
-    #[test]
-    fn lists_newest_first_and_marks_the_running_version() {
-        let releases = vec![
-            release("v1.1.9", &["KBQV-windows-x64.exe"]),
-            release("v1.2.0", &["KBQV-windows-x64.exe"]),
-            release("v1.1.7", &["KBQV-windows-x64.exe"]),
-        ];
-
-        let options = releases_to_options(
-            releases,
-            parse_version("1.1.7").unwrap(),
-            UpdatePlatform::Windows,
-        );
-
-        let versions: Vec<&str> = options.iter().map(|o| o.version.as_str()).collect();
-        assert_eq!(versions, ["1.2.0", "1.1.9", "1.1.7"]);
-        assert!(options[2].is_current);
-        assert!(!options[0].is_current);
+    /// A release where every file has its signature next to it.
+    fn signed_release(tag: &str, assets: &[&str]) -> GithubRelease {
+        let names: Vec<String> = assets
+            .iter()
+            .flat_map(|name| [name.to_string(), format!("{}{}", name, SIGNATURE_SUFFIX)])
+            .collect();
+        release(tag, &names.iter().map(String::as_str).collect::<Vec<_>>())
     }
 
     #[test]
-    fn never_offers_a_build_without_the_picker() {
+    fn lists_newest_first_and_marks_the_running_version() {
         let releases = vec![
-            release("v1.1.8", &["KBQV-windows-x64.exe"]),
-            release("v1.1.7", &["KBQV-windows-x64.exe"]),
-            release("v1.1.6", &["KBQV-windows-x64.exe"]),
-            release("v1.0.4", &["KBQV-Portable-1.0.4.exe"]),
+            signed_release("v1.1.10", &["KBQV-windows-x64.exe"]),
+            signed_release("v1.2.0", &["KBQV-windows-x64.exe"]),
+            signed_release("v1.1.8", &["KBQV-windows-x64.exe"]),
         ];
 
         let options = releases_to_options(
@@ -768,15 +843,36 @@ mod tests {
         );
 
         let versions: Vec<&str> = options.iter().map(|o| o.version.as_str()).collect();
-        assert_eq!(versions, ["1.1.8", "1.1.7"]);
+        assert_eq!(versions, ["1.2.0", "1.1.10", "1.1.8"]);
+        assert!(options[2].is_current);
+        assert!(!options[0].is_current);
+    }
+
+    #[test]
+    fn never_offers_a_build_older_than_the_first_signed_release() {
+        let releases = vec![
+            signed_release("v1.1.9", &["KBQV-windows-x64.exe"]),
+            signed_release("v1.1.8", &["KBQV-windows-x64.exe"]),
+            signed_release("v1.1.7", &["KBQV-windows-x64.exe"]),
+            signed_release("v1.0.4", &["KBQV-Portable-1.0.4.exe"]),
+        ];
+
+        let options = releases_to_options(
+            releases,
+            parse_version("1.1.8").unwrap(),
+            UpdatePlatform::Windows,
+        );
+
+        let versions: Vec<&str> = options.iter().map(|o| o.version.as_str()).collect();
+        assert_eq!(versions, ["1.1.9", "1.1.8"]);
     }
 
     #[test]
     fn skips_releases_without_a_binary_for_this_platform() {
         let releases = vec![
-            release("v2.0.0", &["KBQV-windows-x64.exe"]),
-            release("v1.9.0", &["KBQV-windows-x64.zip"]),
-            release("not-a-version", &["KBQV-linux-x64"]),
+            signed_release("v2.0.0", &["KBQV-windows-x64.exe"]),
+            signed_release("v1.9.0", &["KBQV-windows-x64.zip"]),
+            signed_release("not-a-version", &["KBQV-linux-x64"]),
         ];
 
         let options = releases_to_options(
@@ -787,6 +883,100 @@ mod tests {
 
         // Only the Linux asset would qualify, and its tag is not a version.
         assert!(options.is_empty());
+    }
+
+    #[test]
+    fn never_offers_an_unsigned_release() {
+        let releases = vec![
+            signed_release("v1.2.0", &["KBQV-windows-x64.exe"]),
+            release("v1.3.0", &["KBQV-windows-x64.exe"]),
+            // A signature for another file does not vouch for this one.
+            release(
+                "v1.4.0",
+                &["KBQV-windows-x64.exe", "KBQV-linux-x64.minisig"],
+            ),
+        ];
+
+        let options = releases_to_options(
+            releases,
+            parse_version("1.2.0").unwrap(),
+            UpdatePlatform::Windows,
+        );
+
+        let versions: Vec<&str> = options.iter().map(|o| o.version.as_str()).collect();
+        assert_eq!(versions, ["1.2.0"]);
+    }
+
+    #[test]
+    fn signature_files_are_never_picked_as_the_binary() {
+        let version = parse_version("v1.2.3").unwrap();
+        for (platform, name) in [
+            (UpdatePlatform::Windows, "KBQV-windows-x64.exe.minisig"),
+            (UpdatePlatform::Linux, "KBQV-linux-x64.minisig"),
+            (
+                UpdatePlatform::MacOs { arm: true },
+                "KBQV-macos-arm64.minisig",
+            ),
+        ] {
+            let assets = release("v1.2.3", &[name]).assets;
+            assert!(
+                select_update_asset_for(&assets, version, platform).is_none(),
+                "for {:?}",
+                platform
+            );
+        }
+    }
+
+    // Made with the minisign CLI, the same tool the release workflow uses. The keys
+    // were created for this test and thrown away.
+    const TEST_KEY: &str = "untrusted comment: minisign public key CE4266CF14CBEEC7\nRWTH7ssUz2ZCzkvijHTAy3Act7ibtwYCw+VGkoo7zEkR1LL7VYARqI7o\n";
+    const TEST_SIGNATURE: &str = "untrusted comment: test signature\nRUTH7ssUz2ZCzmjbNnPnRNyAAmkugzPVOwGJfENSmNDEd3YHEz9HnTxDorwfTJld1ebVIjtyta0832Jini75pzC9m/u8dgue6gw=\ntrusted comment: KBQV 1.2.0 KBQV-windows-x64.exe\nxJV095+L3W/oM5Jv3/iqilQj4d0BrPDIgqUUAOuhAUUwCdPw6iaLsCdeXqSxxqHsmXaa+bc+Jv8oJoC5klGxBg==\n";
+    const OTHER_KEY_SIGNATURE: &str = "untrusted comment: test signature\nRUStge8GEsIIjc7UXpROTE4vuR1sGy6cTdiN2BOdXg9Qb7HC82kHf+b5ucWa2SClxRY6GZLUp727I1y8UaOzCJqWXQe0JEg5IwI=\ntrusted comment: KBQV 1.2.0 KBQV-windows-x64.exe\n/5TZfZS0elUsW6lb7twuOvvdGb6LGPE9GxOyWvaJhs02S7iyddN8QlNGnClPi6iAyXI7ynXTqq0v+jAqml2qBw==\n";
+    const TEST_BINARY: &[u8] = b"keyviewer test binary";
+    const TEST_ASSET: &str = "KBQV-windows-x64.exe";
+
+    #[test]
+    fn accepts_only_the_signed_bytes_version_and_file() {
+        let check = |data: &[u8], version: &str, name: &str| {
+            verify_update(TEST_KEY, data, TEST_SIGNATURE, version, name)
+        };
+
+        assert_eq!(check(TEST_BINARY, "1.2.0", TEST_ASSET), Ok(()));
+        assert!(check(b"tampered", "1.2.0", TEST_ASSET).is_err());
+        assert!(check(TEST_BINARY, "1.3.0", TEST_ASSET).is_err());
+        assert!(check(TEST_BINARY, "1.2.0", "KBQV-linux-x64").is_err());
+    }
+
+    #[test]
+    fn rejects_a_signature_from_another_key() {
+        for signature in [OTHER_KEY_SIGNATURE, ""] {
+            assert!(verify_update(TEST_KEY, TEST_BINARY, signature, "1.2.0", TEST_ASSET).is_err());
+        }
+    }
+
+    #[test]
+    fn the_embedded_key_is_one_the_release_workflow_can_sign_with() {
+        // minisign 2 creates SLH-DSA keys by default, and the minisign on the release
+        // runner cannot sign with those. "RW" is how every Ed25519 key starts.
+        if let Some(key) = signing_key(SIGNING_KEY_FILE) {
+            assert!(key.starts_with("RW"), "not an Ed25519 key: {}", key);
+            assert!(PublicKey::from_base64(key).is_ok());
+        }
+    }
+
+    #[test]
+    fn a_placeholder_key_blocks_updates_instead_of_skipping_the_check() {
+        let placeholder = "untrusted comment: not created yet\n";
+
+        assert_eq!(signing_key(placeholder), None);
+        assert!(verify_update(
+            placeholder,
+            TEST_BINARY,
+            TEST_SIGNATURE,
+            "1.2.0",
+            TEST_ASSET
+        )
+        .is_err());
     }
 
     #[test]

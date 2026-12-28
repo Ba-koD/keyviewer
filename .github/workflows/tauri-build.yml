@@ -15,7 +15,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  release:
+  # The only job that sees the update signing key. The key lives in the release-signing
+  # environment, and this job runs nothing but official actions and the minisign package.
+  # It runs before the release job, so a missing key never touches an existing release.
+  sign:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (
@@ -24,6 +27,92 @@ jobs:
         (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch') &&
         (github.event.workflow_run.head_branch == 'main' || github.event.workflow_run.head_branch == 'master')
       )
+    runs-on: ubuntu-latest
+    environment: release-signing
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+
+      - name: Read version from Cargo.toml
+        id: version
+        run: |
+          version=$(grep -m1 '^version\s*=' src-tauri/Cargo.toml | sed -E 's/version\s*=\s*"([^"]+)"/\1/')
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::Unexpected version format in src-tauri/Cargo.toml"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Version: $version"
+
+      - name: Download artifacts from Test and build
+        if: github.event_name == 'workflow_run'
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ./artifacts
+
+      - name: Download artifacts (manual run fallback)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/download-artifact@v4
+        with:
+          path: ./artifacts
+        continue-on-error: true
+
+      - name: Sign update binaries
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          UPDATE_SIGNING_PASSWORD: ${{ secrets.UPDATE_SIGNING_PASSWORD }}
+        run: |
+          pub=src-tauri/update-signing.pub
+          if ! grep -qv '^untrusted comment:' "$pub"; then
+            echo "::error::$pub has no key yet. See docs/UPDATE-SIGNING.md"
+            exit 1
+          fi
+          if [ -z "$UPDATE_SIGNING_KEY" ]; then
+            echo "::error::UPDATE_SIGNING_KEY is not set in the release-signing environment. See docs/UPDATE-SIGNING.md"
+            exit 1
+          fi
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq minisign
+
+          key="$RUNNER_TEMP/update-signing.key"
+          trap 'rm -f "$key"' EXIT
+          (umask 077; printf '%s\n' "$UPDATE_SIGNING_KEY" > "$key")
+
+          mkdir -p signatures
+          count=0
+          while IFS= read -r -d '' file; do
+            name=$(basename "$file")
+            printf '%s\n' "$UPDATE_SIGNING_PASSWORD" |
+              minisign -S -s "$key" -m "$file" -x "signatures/$name.minisig" \
+                -c "keyviewer update signature" -t "KBQV $VERSION $name"
+            # Fails if the private key is not the pair of the key built into the app
+            minisign -V -p "$pub" -m "$file" -x "signatures/$name.minisig"
+            count=$((count + 1))
+          done < <(find ./artifacts -type f -name 'KBQV-*' ! -name '*.zip' ! -name '*.tar.gz' -print0)
+
+          if [ "$count" -eq 0 ]; then
+            echo "::error::No update binaries to sign"
+            exit 1
+          fi
+
+      - name: Upload signatures
+        uses: actions/upload-artifact@v4
+        with:
+          name: update-signatures
+          path: signatures/*.minisig
+          if-no-files-found: error
+
+  release:
+    needs: sign
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
@@ -93,6 +182,12 @@ jobs:
           mkdir -p release-files
           find ./artifacts -type f -name "KBQV-*" -exec cp {} ./release-files/ \; || true
           ls -lh ./release-files || true
+
+      - name: Download update signatures
+        uses: actions/download-artifact@v4
+        with:
+          name: update-signatures
+          path: ./release-files
 
       - name: Ensure at least one release file exists
         run: |
@@ -180,6 +275,8 @@ jobs:
             - Windows: `KBQV-windows-x64.exe` or `.zip`
             - Linux: `KBQV-linux-x64` or `.tar.gz`
             - macOS: `KBQV-macos-<arch>` or `.zip`
+
+            `.minisig` files are signatures checked by the in-app updater. You do not need to download them.
 
             ### Build Status
             ${{ steps.check_builds.outputs.checklist }}

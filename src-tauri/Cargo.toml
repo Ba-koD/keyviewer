@@ -1,6 +1,6 @@
 [package]
 name = "keyviewer"
-version = "1.1.7"
+version = "1.1.8"
 description = "Key Input Monitoring Tool with Web Interface"
 authors = ["KeyViewer Team"]
 license = "MIT"
@@ -33,6 +33,7 @@ dirs = "5.0"
 open = "5.0"
 single-instance = "0.3"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+minisign-verify = "0.3"
 
 # Unix-specific dependencies
 [target.'cfg(unix)'.dependencies]
